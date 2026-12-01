@@ -1,24 +1,34 @@
 # Active Context — Bolsa Monitor
 
-**Last updated:** 2026-11-30
-**State of the tree:** `main` at `8b110b5` (`v1.3.2`) plus **uncommitted** work:
-the login/logout window swap fix and the 1.3.3 change that removed the Supabase
-key from the desktop package (web: 12 new `/api/app/*` routes; desktop: session
-and repository refactor). One untracked stray file `des` at the repo root (see
-Known Issues).
+**Last updated:** 2026-12-01
+**State of the tree:** `main` at `4f6b3fc`, released as **`v1.3.3`** — tag pushed,
+web deployed to production, GitHub Release published with
+`BolsaMonitor-win-x64-1.3.3.zip`. Working tree clean.
 
 ## Current focus
 
-Two pieces of work are in flight, both verified by driving the real executable but
-**not committed**:
+Nothing is in flight. **1.3.3 is shipped on both clients**: the window-swap fix
+and the change that removed the Supabase key from the desktop package (web: 12
+new `/api/app/*` routes; desktop: session and repository refactor) are committed,
+deployed and downloadable.
 
-1. the login/logout **window swap** fix (see below);
-2. **desktop 1.3.3** — the package no longer carries the Supabase URL/anon key.
-   Login, session renewal and the user's rows now go through `/api/app/*`. The
-   **web must be deployed before the package** is published.
+Next step is whatever the user asks for; the backlog below is candidate work
+derived from reading the code, not a decision already taken.
 
-The natural next step is whatever the user asks for; the backlog below is
-candidate work derived from reading the code, not a decision already taken.
+### How 1.3.3 went out (so the next release can copy it)
+
+1. Four gates green: `tsc --noEmit`, `npm run lint`, `npm run build`,
+   `dotnet test` (102/102).
+2. Zip audited before publishing: 528 entries, zero `.pdb`, no
+   `appsettings.json`, no secrets; `appsettings.defaults.json` has only
+   `ApiBaseUrl` and `AlertPollMinutes`.
+3. Commit + push `main`, then `git tag -a v1.3.3` and push of the tag.
+4. **Web deployed by hand**: `cd web; vercel --prod` (Vercel is not wired to the
+   repo, so a push does not deploy). Verified in production afterwards that the
+   new routes answer 401 instead of 404.
+5. GitHub Release created through the REST API (there is no `gh` CLI on this
+   machine) with the `.zip` attached; the asset was downloaded anonymously to
+   confirm 78.9 MB.
 
 ## What was just finished (v1.3.2)
 
@@ -41,7 +51,7 @@ The release that made the downloaded `.exe` actually usable:
    machine → login screen with the USD bar; with a session → Painel with live
    data from the server. This was the gap that let the 1.3.0 DI bug slip through.
 
-## The window swap (uncommitted fix, 2026-11-29)
+## The window swap (fixed 2026-11-29, released in 1.3.3)
 
 Symptom: "Entrar" encerrava o app (e ao reabrir a sessão estava restaurada);
 "Sair" encerrava o app em vez de voltar ao login.
@@ -126,13 +136,12 @@ window appears, closing it exits the process.
 
 | Issue | Impact | Notes |
 | --- | --- | --- |
-| Untracked file `des` (2,541 bytes) at repo root | None on build | Almost certainly a truncated `desktop/...` path from an interrupted command. It is the **only** stray file left — verified 2026-11-29. Safe to delete, but it is the user's tree — confirm before removing |
 | `web/probe.ts` and the `tmp-*.mjs` scratch scripts do **not** exist | — | Verified 2026-11-29: all gone. They only linger as stale VSCode tabs. Do not "clean them up" again |
 | `/configuracoes` absent from `PROTECTED_ROUTES` | Minor inconsistency | Layout still enforces auth; only the first barrier differs |
 | README documents `/api/macro` and `/api/news` as authenticated; `/api/fx` is public by design | — | Keep `/api/fx` public: the desktop FX bar needs it before login |
 | `AssemblyVersion` stays `1.0.0.0` while `Version`/`FileVersion` move | Fine for now | WPF does not need assembly version bumps; only change if something binds to it |
 
-## 1.3.3 — zero keys in the package (uncommitted)
+## 1.3.3 — zero keys in the package (released 2026-12-01)
 
 Ask: the release user must not have access to the keys in the JSON files.
 Because the anon key has to be presented by whoever talks to Supabase, embedding
@@ -180,6 +189,5 @@ All four gates pass on the current tree (`8b110b5`):
 ## Next candidate work (not started)
 
 - `/configuracoes`: add to `PROTECTED_ROUTES` for a uniform first barrier.
-- Remove the stray `des` file at the repo root (confirm with the user first).
 - Decide whether `/api/macro` and `/api/news` still have browser consumers now
   that `/api/app/macro` and `/api/app/news` exist.

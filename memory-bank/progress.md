@@ -46,7 +46,7 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | FX bar on every screen, including login | ✅ | `Views/RateTickerBar.xaml`, `ViewModels/RateTickerViewModel.cs` |
 | Dark theme with custom ComboBox/ScrollBar templates | ✅ | `Resources/Theme.xaml` |
 | `LEIA-ME.txt` shipped inside the package | ✅ | csproj `<None Include="..\..\LEIA-ME.txt" Link="LEIA-ME.txt">` |
-| Published release `BolsaMonitor-win-x64-1.3.2.zip` | ✅ | GitHub Releases, tag `v1.3.2` |
+| Published release `BolsaMonitor-win-x64-1.3.3.zip` | ✅ | GitHub Releases, tag `v1.3.3` |
 
 ## Tests
 
@@ -77,6 +77,7 @@ a renamed JSON field would break production with a green build.
 
 | Tag | Headline |
 | --- | --- |
+| `v1.3.3` | No Supabase key in the package: login, session, portfolio, favorites and alerts behind `/api/app/*`; PDBs stripped (79 MB) |
 | `v1.3.2` | Fixes the hosted-mode DI crash (`IAlertRunner`), ships `LEIA-ME.txt`, secret audit, verified by running the `.exe` |
 | `v1.3.0` | Desktop hosted mode: `/api/app/*`, FX bar on every screen, contract tests, no secrets in the package |
 | `v1.2.2` | Crypto queried in one currency; 429/503 retry + last-good response, web and desktop |
@@ -94,28 +95,30 @@ Nothing on the agreed scope is outstanding. The product as described in
 
 Candidate (optional) work, in rough value order:
 
-1. Remove the stray root file `des` — the **only** leftover in the tree. The
-   older scratch files (`web/probe.ts`, `tmp-*.mjs`, `app/api/tmp-*`,
-   `app/preview-macro`) no longer exist; verified 2026-11-29.
-2. Add `/configuracoes` to `PROTECTED_ROUTES` in `web/proxy.ts` so the first
+1. Add `/configuracoes` to `PROTECTED_ROUTES` in `web/proxy.ts` so the first
    barrier matches the rest of the app.
-3. Decide whether `/api/macro` and `/api/news` are still needed now that
+2. Decide whether `/api/macro` and `/api/news` are still needed now that
    `/api/app/macro` and `/api/app/news` exist, or whether the browser-facing
    pair is the one with real consumers.
 
 ## Current status
 
-- **Web**: `https://bolsa-monitor.vercel.app` still serves the 1.3.2 routes. The
-  1.3.3 routes exist only in the repo: `POST /api/app/auth/sign-in` answers
-  **404** in production (checked 2026-12-01). The web **must** be deployed before
-  the 1.3.3 package goes out — an 1.3.3 `.exe` against today's server stops on
-  `O servidor do Bolsa Monitor respondeu HTTP 404.` at the login screen.
-- **Desktop**: 1.3.3 packaged —
-  `desktop/dist/BolsaMonitor-win-x64-1.3.3.zip`, **79 MB, 528 files, zero PDBs,
-  no secrets** — and verified end-to-end on the extracted `.exe` against the local
-  web on 2026-12-01 (login → reopen logged in → Sair → login, process alive
-  throughout). Not published yet: tag `v1.3.3`, the GitHub Release and the asset
-  come after the web deploy. 1.3.2 remains the last published build.
+- **Web**: deployed. `https://bolsa-monitor.vercel.app` runs the 1.3.3 build —
+  `vercel --prod` on 2026-12-01, aliased to the production domain. Live checks
+  after the deploy: `POST /api/app/auth/sign-in` answers **401** with
+  `E-mail ou senha incorretos.` (it reached GoTrue and translated, so the 404 is
+  gone), `refresh` 401, `sign-out` 200, and `portfolio` / `favorites` / `alerts` /
+  `alerts/events` 401 with `Não autenticado. Envie Authorization: Bearer
+  <access_token>.`. `/api/fx` answers 200 with a real rate.
+- **Desktop**: 1.3.3 published — commit `4f6b3fc`, tag `v1.3.3`, GitHub Release
+  `v1.3.3` with `BolsaMonitor-win-x64-1.3.3.zip` (**78.9 MB**, 528 files, zero
+  PDBs, no secrets). The asset downloads anonymously: HTTP 200, full size. The
+  extracted `.exe` was verified end-to-end on 2026-12-01 (login → reopen logged in
+  → Sair → login, process alive throughout).
+- **Order respected**: the deploy went out before the release asset, as
+  `release-process.md` requires. Note that Vercel is **not** wired to the GitHub
+  repo — a push does not deploy; production is published by hand with
+  `cd web; vercel --prod`.
 - **Database**: `0001_init.sql` and `0002_favorites.sql` applied on the Supabase
   project (`xhrkmndctztdfimhndnn`).
 - **Known gaps**: see the debt table in `activeContext.md`.
