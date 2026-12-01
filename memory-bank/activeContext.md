@@ -1,7 +1,8 @@
 # Active Context — Bolsa Monitor
 
 **Last updated:** 2026-12-01
-**State of the tree:** `main` at `4f6b3fc`, released as **`v1.3.3`** — tag pushed,
+**State of the tree:** `main` at `332a6dd` (release commit `4f6b3fc`), released
+as **`v1.3.3`** — tag pushed,
 web deployed to production, GitHub Release published with
 `BolsaMonitor-win-x64-1.3.3.zip`. Working tree clean.
 
