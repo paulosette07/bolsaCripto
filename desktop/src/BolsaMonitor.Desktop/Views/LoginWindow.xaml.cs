@@ -54,7 +54,10 @@ public partial class LoginWindow : Window
     private void OnSignedIn(object? sender, EventArgs e)
     {
         Authenticated = true;
+
+        // `DialogResult` já fecha a janela. Chamar `Close()` em seguida mexia
+        // na coleção de janelas duas vezes e colaborava para o app encerrar
+        // em vez de abrir a shell.
         DialogResult = true;
-        Close();
     }
 }

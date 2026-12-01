@@ -15,10 +15,10 @@ namespace BolsaMonitor.Desktop.ViewModels;
 /// </summary>
 public sealed partial class LoginViewModel : ObservableObject
 {
-    private readonly SupabaseGateway _gateway;
+    private readonly ISessionService _gateway;
     private readonly AppOptions _options;
 
-    public LoginViewModel(SupabaseGateway gateway, AppOptions options, RateTickerViewModel rateTicker)
+    public LoginViewModel(ISessionService gateway, AppOptions options, RateTickerViewModel rateTicker)
     {
         _gateway = gateway;
         _options = options;
@@ -26,7 +26,9 @@ public sealed partial class LoginViewModel : ObservableObject
 
         // Passa pela propriedade (e não pelo campo) para disparar o aviso de
         // configuração — escrever no campo deixava a caixa vazia na tela.
-        IsConfigurationMissing = !options.IsSupabaseConfigured;
+        // No modo hospedado a autenticação é do servidor, então só falta
+        // configuração quando nem `ApiBaseUrl` nem o par do Supabase existem.
+        IsConfigurationMissing = !options.IsAuthConfigured;
     }
 
     /// <summary>Disparado quando a autenticação termina com sucesso.</summary>
@@ -63,7 +65,7 @@ public sealed partial class LoginViewModel : ObservableObject
     partial void OnIsConfigurationMissingChanged(bool value)
     {
         ConfigurationHint = value
-            ? "Edite o appsettings.json com SupabaseUrl e SupabaseAnonKey (veja appsettings.example.json)."
+            ? "Edite o appsettings.json com ApiBaseUrl (modo hospedado) ou SupabaseUrl e SupabaseAnonKey (modo direto). Veja appsettings.example.json."
             : null;
 
         OnPropertyChanged(nameof(CanSubmit));
@@ -111,7 +113,7 @@ public sealed partial class LoginViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            ErrorMessage = $"Falha ao conectar no Supabase: {exception.Message}";
+            ErrorMessage = $"Não foi possível entrar: {exception.Message}";
         }
         finally
         {
@@ -122,7 +124,7 @@ public sealed partial class LoginViewModel : ObservableObject
     /// <summary>Tenta reabrir a sessão salva; retorna verdadeiro se conseguiu.</summary>
     public async Task<bool> TryRestoreAsync()
     {
-        if (!_options.IsSupabaseConfigured)
+        if (!_options.IsAuthConfigured)
         {
             return false;
         }

@@ -24,7 +24,7 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | Alert engine with atomic claim and rollback | ✅ | `lib/alerts/run.ts` |
 | Cron endpoint protected by `CRON_SECRET` | ✅ | `app/api/alerts/check/route.ts` |
 | Vercel cron (`0 13 * * *`) + GitHub Actions workflow | ✅ | `vercel.json`, `.github/workflows/alerts-cron.yml` |
-| Desktop API `/api/app/*` with bearer auth | ✅ | `app/api/app/{quotes,history,search,macro,news,alerts/check}` |
+| Desktop API `/api/app/*` with bearer auth | ✅ | `app/api/app/{quotes,history,search,macro,news,alerts/check}` + `auth/{sign-in,refresh,sign-out}` + `portfolio`, `favorites`, `alerts`, `alerts/events` |
 | Migrations `0001_init.sql`, `0002_favorites.sql` | ✅ (applied manually) | `supabase/migrations/` |
 
 ## Desktop (`desktop/`)
@@ -35,7 +35,9 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | Hosted mode against `/api/app/*` with the user's token | ✅ | `Core/Api/*` |
 | Direct mode against Brapi / CoinGecko / Yahoo / BCB | ✅ | `Core/Market/*` |
 | Demo mode, no network | ✅ | `Desktop/Demo/*` |
-| Login, session persistence (DPAPI), logout back to login | ✅ | `LoginViewModel`, `SessionStore`, `App.xaml.cs` |
+| Session seam: `ISessionService` (ApiAuthGateway hosted / SupabaseGateway direct/demo) | ✅ | `Core/Data/ISessionService.cs`, `Core/Api/ApiAuthGateway.cs` |
+| No Supabase key in the package: login, refresh and user rows via `/api/app/*` | ✅ | `Core/Api/ApiClient.cs`, `Core/Data/Api*Repository.cs` |
+| Login, session persistence (DPAPI), logout back to login | ✅ fixed 2026-11-29 and **verified on the published 1.3.3 package** 2026-12-01 (login → reopen logged in → Sair → login, process never exits) | `LoginViewModel`, `SessionStore`, `App.xaml.cs` |
 | `IAlertRunner` injection (the 1.3.2 fix) | ✅ | `Core/Alerts/IAlertRunner.cs`, `ViewModels/AlertsViewModel.cs` |
 | Painel with macro strip, news tabs, BCB rates | ✅ | `Views/DashboardView.xaml`, `ViewModels/DashboardViewModel.cs` |
 | Mercado with chart, favorites strip, Real/Dólar toggle | ✅ | `Views/MarketView.xaml`, `ViewModels/MarketViewModel.cs` |
@@ -56,11 +58,11 @@ four gates pass on `8b110b5`:
 | Web types | `cd web; npx tsc --noEmit` | **exit 0, no output** |
 | Web lint | `cd web; npm run lint` | **exit 0, no output** |
 | Web build | `cd web; npm run build` | **exit 0** — 19 pages generated, all routes present |
-| Desktop tests | `dotnet test desktop/src/BolsaMonitor.Core.Tests` | **88 passed, 0 failed, 0 skipped** |
+| Desktop tests | `dotnet test desktop/src/BolsaMonitor.Core.Tests` | **102 passed, 0 failed, 0 skipped** |
 
 | Suite | Count | State |
 | --- | --- | --- |
-| `BolsaMonitor.Core.Tests` (xUnit) | **88** | ✅ 88/88 on 2026-11-29 |
+| `BolsaMonitor.Core.Tests` (xUnit) | **102** | ✅ 102/102 on 2026-11-30 |
 | Formatting (`FormattingTests`) | included | ✅ |
 | Portfolio math (`PortfolioCalculatorTests`) | included | ✅ |
 | Alert rules (`AlertEvaluatorTests`) | included | ✅ |
@@ -103,8 +105,17 @@ Candidate (optional) work, in rough value order:
 
 ## Current status
 
-- **Web**: deployed and working at `https://bolsa-monitor.vercel.app`.
-- **Desktop**: release 1.3.2 published and verified by running the executable.
+- **Web**: `https://bolsa-monitor.vercel.app` still serves the 1.3.2 routes. The
+  1.3.3 routes exist only in the repo: `POST /api/app/auth/sign-in` answers
+  **404** in production (checked 2026-12-01). The web **must** be deployed before
+  the 1.3.3 package goes out — an 1.3.3 `.exe` against today's server stops on
+  `O servidor do Bolsa Monitor respondeu HTTP 404.` at the login screen.
+- **Desktop**: 1.3.3 packaged —
+  `desktop/dist/BolsaMonitor-win-x64-1.3.3.zip`, **79 MB, 528 files, zero PDBs,
+  no secrets** — and verified end-to-end on the extracted `.exe` against the local
+  web on 2026-12-01 (login → reopen logged in → Sair → login, process alive
+  throughout). Not published yet: tag `v1.3.3`, the GitHub Release and the asset
+  come after the web deploy. 1.3.2 remains the last published build.
 - **Database**: `0001_init.sql` and `0002_favorites.sql` applied on the Supabase
   project (`xhrkmndctztdfimhndnn`).
 - **Known gaps**: see the debt table in `activeContext.md`.
@@ -130,4 +141,18 @@ Candidate (optional) work, in rough value order:
    `AlertsViewModel` dependency on the concrete `AlertMonitor` crashed the real
    app after login. The lesson now recorded: verify the published executable, not
    just the API.
+7. **Window swap closing the app (1.3.3)** — with the WPF
+   default `ShutdownMode="OnLastWindowClose"`, closing the login dialog to open
+   the shell (or closing the shell to reopen the login) left the window collection
+   empty for an instant and WPF shut the process down. The app is not a
+   single-window app, so it now runs `OnExplicitShutdown` and exits only through
+   an explicit `Shutdown()` in `App.xaml.cs`.
+8. **Zero keys, not just zero provider keys (1.3.3)** — 1.3.0 removed provider and
+   e-mail credentials but still shipped the Supabase URL + anon key, because the
+   app talked to PostgREST directly. The ask was explicit: an end user must not
+   have access to those keys. Since the anon key has to be presented by whoever
+   talks to the database, the only honest fix was to stop the client from talking
+   to it: login, refresh, portfolio, favorites and alerts moved behind
+   `/api/app/*`, which calls PostgREST with the **user's** token (no service
+   role). The package now carries a single value, `ApiBaseUrl`.
 </content>

@@ -66,6 +66,31 @@ export async function getUserFromBearer(request: Request): Promise<BearerUser | 
   }
 }
 
+/** Usuário + o token que o autenticou, para chamadas em nome dele. */
+export interface BearerSession extends BearerUser {
+  /** Access token do Supabase; vai como `Authorization: Bearer` nas consultas. */
+  token: string;
+}
+
+/**
+ * Sessão completa (usuário + token) ou `null`.
+ *
+ * Existe porque as rotas de dados de `/api/app/*` precisam das duas coisas: o
+ * `id` para filtrar as linhas e o token para o PostgREST aplicar a RLS em nome
+ * do próprio dono — nenhuma dessas rotas usa `service_role`.
+ */
+export async function getSessionFromBearer(request: Request): Promise<BearerSession | null> {
+  const token = readBearerToken(request);
+
+  if (!token) {
+    return null;
+  }
+
+  const user = await getUserFromBearer(request);
+
+  return user ? { ...user, token } : null;
+}
+
 /** Resposta padrão de rota protegida por token. */
 export function unauthorizedResponse(): Response {
   return Response.json(

@@ -1,3 +1,98 @@
+# Versão 1.3.3 — o executável não carrega mais nenhuma chave do Supabase
+
+## 1. O que mudou
+
+Até a 1.3.2 o pacote ainda levava `SupabaseUrl` e a chave **anon**: o app falava direto
+com o banco para entrar e para ler/gravar carteira, favoritos e alertas. A chave era
+publishable (a mesma do navegador, limitada por RLS), mas continuava sendo uma chave
+dentro de um arquivo que qualquer pessoa instala e abre.
+
+Agora **não há chave nenhuma no pacote** — nem a do Supabase. O executável conhece apenas
+`ApiBaseUrl`.
+
+| Operação | Antes | Agora |
+| --- | --- | --- |
+| Login | app → GoTrue com a chave anon | app → `POST /api/app/auth/sign-in` → GoTrue |
+| Renovar sessão | SDK do Supabase | app → `POST /api/app/auth/refresh` |
+| Sair | SDK do Supabase | app → `POST /api/app/auth/sign-out` |
+| Carteira | app → PostgREST | app → `/api/app/portfolio` |
+| Favoritos | app → PostgREST | app → `/api/app/favorites` |
+| Alertas | app → PostgREST | app → `/api/app/alerts` |
+
+O servidor é quem tem a URL e a chave, e continua **sem service role** nessas rotas: ele
+chama o PostgREST com o **token do próprio usuário**, então a RLS decide o que cada conta
+enxerga. O que o app guarda em disco são só os tokens da sessão do usuário, cifrados com
+DPAPI.
+
+A senha passa pelo servidor (por TLS), como já acontecia no site. Ela nunca é gravada.
+
+## 2. Rotas novas em `/api/app/*`
+
+```
+POST   /api/app/auth/sign-in      { email, password }  → tokens + usuário
+POST   /api/app/auth/refresh      { refreshToken }     → tokens + usuário
+POST   /api/app/auth/sign-out
+GET    /api/app/portfolio                              → { positions }
+POST   /api/app/portfolio                              → { position }
+PATCH  /api/app/portfolio/:id     { quantity, avgPrice }
+DELETE /api/app/portfolio/:id
+GET    /api/app/favorites                              → { favorites }
+POST   /api/app/favorites/toggle  { ticker, assetType, cryptoId } → { favorited }
+GET    /api/app/alerts[?active=1]                      → { alerts }
+POST   /api/app/alerts                                 → { alert }
+PATCH  /api/app/alerts/:id        { isActive }
+DELETE /api/app/alerts/:id
+GET    /api/app/alerts/events?limit=20                 → { events }
+```
+
+Validação de entrada espelha as constraints do banco (ticker em caixa alta 1..20,
+quantidade > 0, preço médio ≥ 0, cripto sempre com `cryptoId`, cooldown 5..10080). O teto
+de 12 favoritos passou a ser conferido no servidor, imediatamente antes do insert.
+
+## 3. Ordem de publicação (importante)
+
+O app depende dessas rotas: **suba a web primeiro** e só então distribua o `.exe`.
+Um app 1.3.3 contra um servidor 1.3.2 não consegue entrar — conferido hoje: a produção
+responde `HTTP 404` em `POST /api/app/auth/sign-in`, e o app mostra
+`O servidor do Bolsa Monitor respondeu HTTP 404.` na tela de login.
+
+## 4. Pacote 21% menor
+
+Os dois PDBs nativos do SkiaSharp (`libSkiaSharp.pdb`, 80 MB, e `libHarfBuzzSharp.pdb`,
+20 MB) saíram do publish por um target `RemovePublishSymbols` no csproj. Eles não servem
+para depurar o executável distribuído. A pasta extraída caiu de 291 MB para **192 MB** e o
+`.zip` de 104 MB para **79 MB**.
+
+## 5. Como foi verificado
+
+- `dotnet test` — **102/102** (14 novos: contrato de sessão e das linhas de carteira,
+  favoritos e alertas).
+- `npx tsc --noEmit`, `eslint .` e `next build` limpos, com as 12 rotas novas no mapa.
+- Rotas exercitadas contra o Supabase real: login com senha errada devolve
+  `{"error":"E-mail ou senha incorretos."}` (o servidor chegou ao GoTrue e traduziu),
+  corpo inválido devolve 400, refresh falso e todas as rotas de dados sem token devolvem 401.
+- Executável publicado, apontado para o servidor local, com conta temporária criada no mesmo
+  Supabase da web (removida no fim). Seis verificações na tela, por UI Automation:
+  1. perfil limpo abre em `Bolsa Monitor — Entrar`;
+  2. **Entrar** leva à shell, o processo continua vivo e a sessão é gravada em disco;
+  3. fechar o app e reabrir entra **direto na shell** (sessão renovada pelo servidor) — o
+     "abro de novo e já estou logado" do relato;
+  4. **Sair** nessa shell restaurada volta para o login com o processo vivo e apaga a sessão
+     do disco — antes era aqui que o app fechava;
+  5. reabrir sem sessão pede login de novo;
+  6. fechar o login encerra o app, como deve.
+- Pacote medido: **528 arquivos, 79 MB**, nenhum `.pdb`.
+- Auditoria do diretório de build: nenhuma ocorrência da URL ou da chave do projeto — só
+  nomes de propriedade (`SupabaseUrl`) e o próprio SDK.
+
+## 6. Modo direto (código-fonte) não mudou
+
+Quem compila o código e aponta `ApiBaseUrl` para vazio continua falando direto com Brapi,
+CoinGecko, Yahoo, BCB e com o Supabase usando o `appsettings.json` local — esse arquivo
+segue fora do controle de versão e fora do publish.
+
+---
+
 # Versão 1.3.2 — o app baixado abre, loga e mostra os dados
 
 ## 1. A correção que faltava para a release funcionar

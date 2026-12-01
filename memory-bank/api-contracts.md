@@ -9,7 +9,8 @@ Two families of endpoints: **browser/web** (cookie session) and **desktop**
 | Family | How the caller proves identity | On failure |
 | --- | --- | --- |
 | `/api/*` (web) | Supabase cookie session (`getCurrentUser()`) | `401 { error: 'Não autenticado.' }` |
-| `/api/app/*` | `Authorization: Bearer <supabase access_token>` via `getUserFromBearer` | `401` from `unauthorizedResponse()` |
+| `/api/app/*` | `Authorization: Bearer <supabase access_token>` via `getUserFromBearer` (identity) or `getSessionFromBearer` (identity **and** token, for the routes that query PostgREST as the user) | `401` from `unauthorizedResponse()` |
+| `/api/app/auth/sign-in`, `/api/app/auth/refresh` | none — they are how a session is obtained | `401 { error, emailNotConfirmed }`, `400` on bad body |
 | `/api/alerts/check` | `Authorization: Bearer <CRON_SECRET>`, compared with `timingSafeEqual` | `401 { error: 'Não autorizado.' }`; **fails closed** when `CRON_SECRET` is empty |
 | `/api/fx` | public by design | — |
 
@@ -83,6 +84,58 @@ Response `200`:
   "emailsFailed": 0, "alertsWithoutQuote": 0, "errors": [] }
 ```
 Errors: `401` unauthenticated · `500 { ok: false, error }`.
+
+### Auth: `sign-in` / `refresh` / `sign-out`
+
+Since 1.3.3 the Windows app no longer knows the Supabase project: login and
+session renewal are these routes. The server talks to GoTrue with the anon key;
+the client only ever holds the user's own tokens.
+
+```
+POST /api/app/auth/sign-in   { email, password }
+POST /api/app/auth/refresh   { refreshToken }
+POST /api/app/auth/sign-out  (bearer)
+```
+
+Response `200` (both sign-in and refresh):
+```json
+{ "accessToken": "…", "refreshToken": "…", "expiresAt": 1766000000,
+  "user": { "id": "<uuid>", "email": "ana@exemplo.com", "fullName": "Ana Ribeiro" } }
+```
+
+- `expiresAt` is Unix **seconds**; the refresh token is rotated on every call, so
+  the client must persist the pair it just received.
+- `fullName` comes from `user_metadata.full_name`; `null` when absent.
+- Errors: `401 { error, emailNotConfirmed }` with pt-BR text
+  (`E-mail ou senha incorretos.`, `Confirme seu e-mail…`, `Sua sessão expirou…`),
+  `400` on a missing field. Sign-out is best-effort and always `{ ok: true }`.
+
+### User rows: `portfolio`, `favorites`, `alerts`
+
+These replaced the desktop's direct PostgREST access. Every handler validates the
+bearer token, then calls PostgREST with **that user's token** — no `service_role`
+anywhere — so RLS still decides what each account sees. Responses carry the raw
+DB rows (snake_case: `asset_type`, `avg_price`, `target_price`…).
+
+| Route | Body | Response |
+| --- | --- | --- |
+| `GET /api/app/portfolio` | — | `{ positions: [] }` (asc by `created_at`) |
+| `POST /api/app/portfolio` | `{ ticker, assetType, cryptoId, quantity, avgPrice, notes }` | `{ position }`, `409` on duplicates |
+| `PATCH /api/app/portfolio/:id` | `{ quantity, avgPrice }` | `{ ok, position }`, `404` if not owned |
+| `DELETE /api/app/portfolio/:id` | — | `{ ok: true }`, `404` if not owned |
+| `GET /api/app/favorites` | — | `{ favorites: [] }` |
+| `POST /api/app/favorites/toggle` | `{ ticker, assetType, cryptoId }` | `{ favorited: boolean }`, `409` at the 12 cap |
+| `GET /api/app/alerts[?active=1]` | — | `{ alerts: [] }` (desc by `created_at`) |
+| `POST /api/app/alerts` | `{ ticker, assetType, cryptoId, condition, targetPrice, cooldownMinutes }` | `{ alert }` |
+| `PATCH /api/app/alerts/:id` | `{ isActive }` | `{ ok, alert }` |
+| `DELETE /api/app/alerts/:id` | — | `{ ok: true }` |
+| `GET /api/app/alerts/events?limit=` | — | `{ events: [] }` (default 20, cap 200) |
+
+Validation mirrors the SQL constraints (`0001_init.sql`, `0002_favorites.sql`):
+ticker upper-case 1..20, `quantity > 0`, `avgPrice >= 0` or null, crypto always
+with `cryptoId`, cooldown 5..10080. `web/lib/app-api/write-request.ts` holds it.
+Every query also filters `user_id=eq.<id>` explicitly — redundant with RLS, on
+purpose.
 
 ## `/api/*` — browser-facing endpoints
 
@@ -159,9 +212,11 @@ the desktop run in the same minute.
 
 ## Contract tests
 
-`desktop/src/BolsaMonitor.Core.Tests/ApiJsonTests.cs` (18 cases) pins the JSON
-shape of `/api/app/*`: quotes, history, search, macro, news, FX, alert summary
-and the `POST /api/app/quotes` request body.
+`desktop/src/BolsaMonitor.Core.Tests/` pins the JSON shape of `/api/app/*`:
+`ApiJsonTests` (18 cases — quotes, history, search, macro, news, FX, alert
+summary, `POST /api/app/quotes` body), `AccountJsonTests` (session payload and
+the sign-in/refresh bodies) and `RowsJsonTests` (portfolio, favorites, alerts and
+their request bodies). 102 tests in total.
 
 **Any change to a field name in `web/app/api/app/*` or
 `web/lib/market/fx-snapshot.ts` must be mirrored here**, or the published desktop

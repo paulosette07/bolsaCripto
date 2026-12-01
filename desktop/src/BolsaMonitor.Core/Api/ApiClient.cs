@@ -11,11 +11,15 @@ namespace BolsaMonitor.Core.Api;
 /// Cliente HTTP do servidor do Bolsa Monitor — usado no **modo hospedado**, que
 /// é o padrão da release.
 ///
-/// A ideia central: a release não embarca token da Brapi, chave da CoinGecko
-/// nem credencial de e-mail. Ela conversa com `bolsa-monitor.vercel.app`, que já
-/// tem tudo isso configurado, e se identifica com o **token do próprio
-/// usuário** (`Authorization: Bearer`). Nenhum segredo do mantenedor sai do
-/// servidor.
+/// A ideia central: a release não embarca token da Brapi, chave da CoinGecko,
+/// credencial de e-mail **nem a chave do Supabase**. Ela conversa com
+/// `bolsa-monitor.vercel.app`, que já tem tudo isso configurado, e se identifica
+/// com o **token do próprio usuário** (`Authorization: Bearer`). Nenhum segredo
+/// do mantenedor sai do servidor.
+///
+/// O token do Supabase vale cerca de uma hora. Quando uma rota responde 401, o
+/// cliente renova a sessão e repete a chamada **uma vez** — o usuário não vê
+/// "sessão expirada" no meio de um refresh de tela.
 ///
 /// Toda falha chega como <see cref="MarketDataException"/> com mensagem pronta
 /// para a tela — o mesmo contrato que os providers diretos usam, então as
@@ -24,67 +28,144 @@ namespace BolsaMonitor.Core.Api;
 public sealed class ApiClient
 {
     private const string BearerPrefix = "Bearer ";
+    private const string JsonContentType = "application/json";
 
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
 
     private readonly HttpClient _httpClient;
-    private readonly SupabaseGateway _gateway;
+    private readonly ISessionService _session;
     private readonly string _baseUrl;
 
-    public ApiClient(HttpClient httpClient, SupabaseGateway gateway, AppOptions options)
+    public ApiClient(HttpClient httpClient, ISessionService session, AppOptions options)
     {
         _httpClient = httpClient;
         _httpClient.Timeout = RequestTimeout;
-        _gateway = gateway;
+        _session = session;
         _baseUrl = options.ApiBaseUrl.TrimEnd('/');
     }
 
     /// <summary>GET autenticado pelo token da sessão atual.</summary>
-    public async Task<string> GetAsync(string path, CancellationToken cancellationToken = default)
-    {
-        var token = await RequireTokenAsync(cancellationToken).ConfigureAwait(false);
-
-        using var request = new HttpRequestMessage(HttpMethod.Get, BuildUrl(path));
-        request.Headers.TryAddWithoutValidation("accept", "application/json");
-        request.Headers.TryAddWithoutValidation("authorization", BearerPrefix + token);
-
-        return await SendAsync(request, cancellationToken).ConfigureAwait(false);
-    }
+    public Task<string> GetAsync(string path, CancellationToken cancellationToken = default) =>
+        SendAuthorizedAsync(token => CreateRequest(HttpMethod.Get, path, token), cancellationToken);
 
     /// <summary>POST autenticado com corpo JSON (já serializado).</summary>
-    public async Task<string> PostAsync(
+    public Task<string> PostAsync(
         string path,
         string jsonBody,
-        CancellationToken cancellationToken = default)
-    {
-        var token = await RequireTokenAsync(cancellationToken).ConfigureAwait(false);
+        CancellationToken cancellationToken = default) =>
+        SendAuthorizedAsync(token => CreateRequest(HttpMethod.Post, path, token, jsonBody), cancellationToken);
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, BuildUrl(path))
-        {
-            Content = new StringContent(jsonBody, Encoding.UTF8, "application/json")
-        };
+    /// <summary>PATCH autenticado com corpo JSON.</summary>
+    public Task<string> PatchAsync(
+        string path,
+        string jsonBody,
+        CancellationToken cancellationToken = default) =>
+        SendAuthorizedAsync(token => CreateRequest(HttpMethod.Patch, path, token, jsonBody), cancellationToken);
 
-        request.Headers.TryAddWithoutValidation("accept", "application/json");
-        request.Headers.TryAddWithoutValidation("authorization", BearerPrefix + token);
-
-        return await SendAsync(request, cancellationToken).ConfigureAwait(false);
-    }
+    /// <summary>DELETE autenticado. O corpo da resposta é ignorado pelo chamador.</summary>
+    public Task<string> DeleteAsync(string path, CancellationToken cancellationToken = default) =>
+        SendAuthorizedAsync(token => CreateRequest(HttpMethod.Delete, path, token), cancellationToken);
 
     /// <summary>GET sem token — usado pela cotação do dólar, que é pública.</summary>
-    public async Task<string> GetPublicAsync(string path, CancellationToken cancellationToken = default)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, BuildUrl(path));
-        request.Headers.TryAddWithoutValidation("accept", "application/json");
+    public Task<string> GetPublicAsync(string path, CancellationToken cancellationToken = default) =>
+        SendPublicAsync(CreateRequest(HttpMethod.Get, path, token: null), cancellationToken);
 
-        return await SendAsync(request, cancellationToken).ConfigureAwait(false);
-    }
+    /// <summary>
+    /// POST sem token — login e renovação de sessão. São justamente as chamadas
+    /// que ainda não têm sessão para apresentar.
+    /// </summary>
+    public Task<string> PostPublicAsync(
+        string path,
+        string jsonBody,
+        CancellationToken cancellationToken = default) =>
+        SendPublicAsync(CreateRequest(HttpMethod.Post, path, token: null, jsonBody), cancellationToken);
 
     private string BuildUrl(string path) =>
         $"{_baseUrl}{(path.StartsWith('/') ? path : $"/{path}")}";
 
+    private static HttpRequestMessage BuildRequest(
+        HttpMethod method,
+        string url,
+        string? token,
+        string? jsonBody = null)
+    {
+        var request = new HttpRequestMessage(method, url);
+
+        request.Headers.TryAddWithoutValidation("accept", "application/json");
+
+        if (token is not null)
+        {
+            request.Headers.TryAddWithoutValidation("authorization", BearerPrefix + token);
+        }
+
+        if (jsonBody is not null)
+        {
+            request.Content = new StringContent(jsonBody, Encoding.UTF8, JsonContentType);
+        }
+
+        return request;
+    }
+
+    private HttpRequestMessage CreateRequest(
+        HttpMethod method,
+        string path,
+        string? token,
+        string? jsonBody = null) =>
+        BuildRequest(method, BuildUrl(path), token, jsonBody);
+
+    private async Task<string> SendAuthorizedAsync(
+        Func<string, HttpRequestMessage> requestFactory,
+        CancellationToken cancellationToken)
+    {
+        var token = await RequireTokenAsync(cancellationToken).ConfigureAwait(false);
+
+        TransportResult result;
+
+        using (var request = requestFactory(token))
+        {
+            result = await JsonTransport.SendAsync(_httpClient, request, cancellationToken).ConfigureAwait(false);
+        }
+
+        // 401 é rotina: o access token dura ~1 h e o app pode ficar aberto por
+        // mais que isso. Renova e repete uma única vez.
+        if (result.Status == HttpStatusCode.Unauthorized &&
+            await _session.RefreshAsync(cancellationToken).ConfigureAwait(false))
+        {
+            token = await RequireTokenAsync(cancellationToken).ConfigureAwait(false);
+
+            using var retry = requestFactory(token);
+
+            result = await JsonTransport.SendAsync(_httpClient, retry, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!result.IsSuccess)
+        {
+            throw new MarketDataException(JsonTransport.DescribeFailure(result.Status, result.Body));
+        }
+
+        return result.Body;
+    }
+
+    private async Task<string> SendPublicAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        using (request)
+        {
+            var result = await JsonTransport.SendAsync(_httpClient, request, cancellationToken).ConfigureAwait(false);
+
+            if (!result.IsSuccess)
+            {
+                throw new MarketDataException(JsonTransport.DescribeFailure(result.Status, result.Body));
+            }
+
+            return result.Body;
+        }
+    }
+
     private async Task<string> RequireTokenAsync(CancellationToken cancellationToken)
     {
-        var token = await _gateway.GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
+        var token = await _session.GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
 
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -92,62 +173,5 @@ public sealed class ApiClient
         }
 
         return token;
-    }
-
-    private async Task<string> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        HttpResponseMessage response;
-
-        try
-        {
-            response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        }
-        catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new MarketDataException("O servidor do Bolsa Monitor demorou demais para responder.", exception);
-        }
-        catch (HttpRequestException exception)
-        {
-            throw new MarketDataException(
-                "Não foi possível conectar ao servidor do Bolsa Monitor. Verifique sua internet.",
-                exception);
-        }
-
-        using (response)
-        {
-            var body = await response.Content
-                .ReadAsStringAsync(cancellationToken)
-                .ConfigureAwait(false);
-
-            if (response.IsSuccessStatusCode)
-            {
-                return body;
-            }
-
-            throw new MarketDataException(DescribeFailure(response.StatusCode, body));
-        }
-    }
-
-    private static string DescribeFailure(HttpStatusCode status, string body)
-    {
-        // O servidor manda a razão em `{ "error": "..." }`; ela é melhor que
-        // qualquer texto genérico que a gente invente aqui.
-        var serverMessage = ApiJson.ReadError(body);
-
-        if (!string.IsNullOrWhiteSpace(serverMessage))
-        {
-            return serverMessage!;
-        }
-
-        return status switch
-        {
-            HttpStatusCode.Unauthorized =>
-                "Sua sessão expirou. Entre novamente para continuar.",
-            HttpStatusCode.TooManyRequests =>
-                "O servidor limitou as consultas agora. Aguarde alguns segundos.",
-            HttpStatusCode.ServiceUnavailable =>
-                "O servidor está indisponível agora. Tente novamente em instantes.",
-            _ => $"O servidor do Bolsa Monitor respondeu HTTP {(int)status}."
-        };
     }
 }

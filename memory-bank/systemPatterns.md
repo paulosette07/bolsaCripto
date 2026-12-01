@@ -169,8 +169,11 @@ from.** ViewModels receive `IMarketService`, `IMacroService`, `INewsService`,
   can run it.
 - `IAlertRunner` is the seam that fixed the 1.3.2 crash: `AlertsViewModel`
   asked for the concrete `AlertMonitor`, which hosted mode does not register.
-- `appsettings.defaults.json` is versioned and public `ApiBaseUrl` +
-  `SupabaseUrl` + publishable key only.
+- `appsettings.defaults.json` is versioned and carries **only** `ApiBaseUrl` +
+  `AlertPollMinutes`. Since 1.3.3 there is no Supabase URL/key in the package:
+  login, session renewal and the user's rows all go through `/api/app/*`, and
+  `ISessionService` (`ApiAuthGateway` hosted / `SupabaseGateway` direct) is the
+  seam that lets both work.
 - `LEIA-ME.txt` is linked into the build output (`..\..\LEIA-ME.txt`), so the
   published `.zip` already contains the instructions.
 
@@ -218,7 +221,8 @@ price of *now*, not a cached one.
 
 - **pt-BR** for user-facing strings, comments and domain identifiers.
 - Pure logic is separated from I/O so it can be tested: `computeDividendMetrics`,
-  `PortfolioCalculator`, `AlertEvaluator`, `RssParser`, `ApiJson`.
+  `PortfolioCalculator`, `AlertEvaluator`, `RssParser`, `ApiJson`, `AccountJson`,
+  `RowsJson`.
 - `lib` modules that touch secrets start with `import 'server-only'`.
 - Server Actions return a discriminated form state (`lib/forms/states.ts`).
 - Default exports only for Next.js route/page files; everything else is named.

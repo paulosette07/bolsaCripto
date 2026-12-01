@@ -233,6 +233,10 @@ para JSON:
 | `GET /api/app/search` | busca de ativos (B3 + cripto) |
 | `GET /api/app/macro` | indicadores e juros do painel |
 | `GET /api/app/news` | manchetes por recorte |
+| `POST /api/app/auth/sign-in` · `auth/refresh` · `auth/sign-out` | login, renovação e encerramento de sessão — o executável não tem mais a chave do Supabase |
+| `GET/POST/PATCH/DELETE /api/app/portfolio` | posições da carteira do usuário |
+| `GET /api/app/favorites` · `POST /api/app/favorites/toggle` | favoritos, com o teto de 12 conferido no servidor |
+| `GET/POST/PATCH/DELETE /api/app/alerts` · `GET /api/app/alerts/events` | alertas e histórico de disparos |
 | `POST /api/app/alerts/check` | roda a verificação de alertas **do usuário** e envia os e-mails |
 
 `POST /api/app/alerts/check` existe por um motivo específico: é o que permite distribuir o
@@ -251,8 +255,8 @@ WPF em .NET 8, MVVM com CommunityToolkit, gráficos com LiveCharts.
 **Release pronta para baixar:** pegue `BolsaMonitor-win-x64-<versão>.zip` em
 [Releases](https://github.com/paulosette07/bolsaCripto/releases), extraia e execute
 `BolsaMonitor.exe`. O login é o **mesmo do site** (e-mail e senha) e não há nada para
-configurar — o pacote não leva chave de provider nem credencial de e-mail. Instruções
-completas no `LEIA-ME.txt` dentro do `.zip`.
+configurar — o pacote não leva chave nenhuma: nem de provider, nem de e-mail, nem do
+Supabase. Instruções completas no `LEIA-ME.txt` dentro do `.zip`.
 
 ```bash
 cd desktop
@@ -264,8 +268,10 @@ dotnet test src/BolsaMonitor.Core.Tests
 O modo demonstração não usa Supabase nem rede. O padrão da release é o **modo
 hospedado**: `appsettings.defaults.json` (versionado, só dados públicos) já aponta para
 `https://bolsa-monitor.vercel.app`, e o app consome `/api/app/*` com o token do próprio
-usuário. Nesse modo a release **não carrega chave de provider nenhuma** — nem Brapi, nem
-CoinGecko, nem Resend/SMTP; quem tem as credenciais é o servidor.
+usuário. Nesse modo a release **não carrega chave nenhuma** — nem Brapi, nem CoinGecko,
+nem Resend/SMTP, nem a URL e a chave do Supabase. Login, carteira, favoritos e alertas
+também passam pelo servidor, que chama o banco com o token do próprio usuário (sem
+service role): quem tem as credenciais é o servidor.
 
 Para rodar contra os provedores com chaves próprias (modo **direto**), deixe `ApiBaseUrl`
 vazio e copie `src/BolsaMonitor.Desktop/appsettings.example.json` para `appsettings.json`.
@@ -289,6 +295,6 @@ não tocam a rede. As manchetes abrem no navegador padrão.
 ## Testes
 
 - `web`: `npx tsc --noEmit` e `npm run build`.
-- `desktop`: `dotnet test src/BolsaMonitor.Core.Tests` — 88 testes: formatação, carteira,
+- `desktop`: `dotnet test src/BolsaMonitor.Core.Tests` — 102 testes: formatação, carteira,
   alertas, regras de alerta e de favoritos, parsing de RSS e o contrato JSON de
-  `/api/app/*` (`ApiJsonTests`).
+  `/api/app/*` (`ApiJsonTests`, `AccountJsonTests`, `RowsJsonTests`).

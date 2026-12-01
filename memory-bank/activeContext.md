@@ -1,14 +1,21 @@
 # Active Context — Bolsa Monitor
 
-**Last updated:** 2026-11-29
-**State of the tree:** clean on `main` at `8b110b5` (`v1.3.2`), one untracked stray
-file `des` at the repo root (see Known Issues).
+**Last updated:** 2026-11-30
+**State of the tree:** `main` at `8b110b5` (`v1.3.2`) plus **uncommitted** work:
+the login/logout window swap fix and the 1.3.3 change that removed the Supabase
+key from the desktop package (web: 12 new `/api/app/*` routes; desktop: session
+and repository refactor). One untracked stray file `des` at the repo root (see
+Known Issues).
 
 ## Current focus
 
-Nothing is in flight. The last piece of work — **desktop release 1.3.2** — is
-committed, tagged and published. This Memory Bank was the only missing
-infrastructure, so the current task is bootstrapping it.
+Two pieces of work are in flight, both verified by driving the real executable but
+**not committed**:
+
+1. the login/logout **window swap** fix (see below);
+2. **desktop 1.3.3** — the package no longer carries the Supabase URL/anon key.
+   Login, session renewal and the user's rows now go through `/api/app/*`. The
+   **web must be deployed before the package** is published.
 
 The natural next step is whatever the user asks for; the backlog below is
 candidate work derived from reading the code, not a decision already taken.
@@ -34,11 +41,41 @@ The release that made the downloaded `.exe` actually usable:
    machine → login screen with the USD bar; with a session → Painel with live
    data from the server. This was the gap that let the 1.3.0 DI bug slip through.
 
+## The window swap (uncommitted fix, 2026-11-29)
+
+Symptom: "Entrar" encerrava o app (e ao reabrir a sessão estava restaurada);
+"Sair" encerrava o app em vez de voltar ao login.
+
+Cause: `App` kept the WPF default `ShutdownMode="OnLastWindowClose"` while the
+navigation model is *swap the window*: the login dialog (`ShowDialog`) closes to
+give way to `MainWindow`, and logout closes `MainWindow` to give way to the login
+again. For an instant the window collection is empty, WPF posts `Shutdown`, and
+the next window never gets a chance — the process died right after a successful
+sign-in and right after sign-out.
+
+Fix:
+
+1. `App.xaml` sets `ShutdownMode="OnExplicitShutdown"`. The lifetime is decided
+   only in `App.xaml.cs`.
+2. `App.ShowShell` opens the login from the `Dispatcher` queue
+   (`Dispatcher.BeginInvoke(ShowLogin)`) instead of inside the shell's `Closed`
+   handler, so the new `ShowDialog` is not tied to the close of the old window.
+3. `LoginWindow.OnSignedIn` only sets `DialogResult = true` — it was also calling
+   `Close()`, closing the window twice.
+
+Every path that ends with no window now calls `Shutdown()` explicitly: login
+closed without success, shell closed without sign-out, startup failure.
+
+Verified by UI Automation against the built executable (`--demo` so no
+credentials are needed): "Sair" → process alive and a window titled
+"Bolsa Monitor — Entrar"; closing that login → process exits. Normal startup:
+window appears, closing it exits the process.
+
 ## Decisions that are settled (do not relitigate without a reason)
 
 | Decision | Why |
 | --- | --- |
-| Desktop release ships **hosted**, zero credentials | The only way to distribute without handing out a secret |
+| Desktop release ships **hosted** with **zero keys** (1.3.3) | The only way to distribute without handing a key to the user; the anon key must be presented by whoever queries PostgREST, so the client stopped querying it |
 | Crypto queried **always in BRL**, USD derived from FX | Toggling currency was creating a new cache key per click and tripping CoinGecko's 429 |
 | B3 **always in BRL**, preference applies to crypto only | Converting a paper that is traded in reais invents a number |
 | Two portfolio summaries, never one total | Summing USD and BRL is meaningless |
@@ -59,12 +96,19 @@ The release that made the downloaded `.exe` actually usable:
   `price / (1 + pct/100)` previous-close recovery.
 - **Server-only modules start with `import 'server-only'`.**
 - **UI uses `lucide-react` icons, never emoji.**
-- **New `/api/app/*` route?** Validate with `web/lib/app-api/parse.ts`,
-  authenticate with `getUserFromBearer`, return `unauthorizedResponse()` on 401,
-  and add a case to `ApiJsonTests` — that contract test is the only thing
-  stopping a JSON rename from breaking the release silently.
+- **New `/api/app/*` route?** Validate with `web/lib/app-api/parse.ts` (market
+  bodies) or `web/lib/app-api/write-request.ts` (user rows), authenticate with
+  `getUserFromBearer` — or `getSessionFromBearer` when the handler needs the token
+  to call PostgREST as the user — return `unauthorizedResponse()` on 401, and add
+  a case to `ApiJsonTests` / `AccountJsonTests` / `RowsJsonTests`. Those contract
+  tests are the only thing stopping a JSON rename from breaking the release
+  silently.
 - **Desktop packages: bump `Version`/`FileVersion` in
   `BolsaMonitor.Desktop.csproj`, add a `RELEASE_NOTES.md` section, tag `vX.Y.Z`.**
+- **Never reintroduce `OnLastWindowClose` in the desktop.** The app swaps
+  windows (login ↔ shell), so it runs with `ShutdownMode="OnExplicitShutdown"`
+  and every exit is an explicit `Shutdown()` in `App.xaml.cs`. Opening a window
+  from another window's `Closed` handler goes through `Dispatcher.BeginInvoke`.
 
 ## Open questions / things to verify before the next release
 
@@ -74,9 +118,9 @@ The release that made the downloaded `.exe` actually usable:
    consistency.
 2. Does the GitHub Actions workflow still need to exist alongside the Vercel
    cron, or is it redundancy kept on purpose (`web/.github/workflows/alerts-cron.yml`)?
-3. Test count is documented as **88** in three places (`README.md`,
-   `desktop/README.md`, `RELEASE_NOTES.md`). Re-run `dotnet test` and confirm the
-   number whenever a test is added.
+3. Test count is documented as **102** in `README.md`, `desktop/README.md`,
+   `RELEASE_NOTES.md` and the `memory-bank` docs. Re-run `dotnet test` and update
+   every occurrence whenever a test is added.
 
 ## Known issues / debt
 
@@ -88,6 +132,40 @@ The release that made the downloaded `.exe` actually usable:
 | README documents `/api/macro` and `/api/news` as authenticated; `/api/fx` is public by design | — | Keep `/api/fx` public: the desktop FX bar needs it before login |
 | `AssemblyVersion` stays `1.0.0.0` while `Version`/`FileVersion` move | Fine for now | WPF does not need assembly version bumps; only change if something binds to it |
 
+## 1.3.3 — zero keys in the package (uncommitted)
+
+Ask: the release user must not have access to the keys in the JSON files.
+Because the anon key has to be presented by whoever talks to Supabase, embedding
+it (or shipping it in a `.dll`) would not meet that goal — the client had to stop
+talking to the database.
+
+Web, new routes in `web/app/api/app/`:
+
+- `auth/sign-in`, `auth/refresh`, `auth/sign-out` — `web/lib/app-api/auth.ts`
+  talks to GoTrue with the anon key and returns **only the user's tokens**;
+- `portfolio` (+ `[id]`), `favorites` (+ `toggle`), `alerts` (+ `[id]`, `events`)
+  — `web/lib/supabase/user-rest.ts` calls PostgREST with the **user's** bearer
+  token, never `service_role`, so RLS still applies. Body validation mirrors the
+  SQL constraints (`web/lib/app-api/write-request.ts`), and the 12-favorite cap is
+  now enforced server-side.
+
+Desktop:
+
+- `ISessionService` with two implementations: `ApiAuthGateway` (hosted, no
+  Supabase SDK at all) and `SupabaseGateway` (direct/demo, unchanged behaviour);
+- `ApiPortfolioRepository`, `ApiFavoriteRepository`, `ApiAlertRepository` replace
+  the PostgREST repositories in hosted mode;
+- `ApiClient` gained PATCH/DELETE, public POST and **refresh-on-401 retry** (the
+  access token lasts about an hour);
+- `appsettings.defaults.json` now holds only `ApiBaseUrl` + `AlertPollMinutes`.
+
+Verified: 102/102 unit tests (14 new contract tests), clean `tsc`/`eslint`/`next
+build` (12 new routes), routes exercised against the real Supabase (wrong password
+→ `E-mail ou senha incorretos.`, missing token → 401), and the executable pointed
+at the local server: session restored through `auth/refresh`, **Sair** returned to
+the login, a wrong credential showed the server's message, closing the login
+exited the app. Audit of the build output: no project ref and no anon key.
+
 ## Verification status (run 2026-11-29)
 
 All four gates pass on the current tree (`8b110b5`):
@@ -97,7 +175,7 @@ All four gates pass on the current tree (`8b110b5`):
 | `cd web; npx tsc --noEmit` | exit 0 |
 | `cd web; npm run lint` | exit 0 |
 | `cd web; npm run build` | exit 0 — 19 pages generated, all routes present |
-| `dotnet test desktop/src/BolsaMonitor.Core.Tests` | 88 passed, 0 failed, 0 skipped |
+| `dotnet test desktop/src/BolsaMonitor.Core.Tests` | 102 passed, 0 failed, 0 skipped |
 
 ## Next candidate work (not started)
 

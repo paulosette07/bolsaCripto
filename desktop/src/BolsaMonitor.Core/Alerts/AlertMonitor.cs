@@ -26,23 +26,23 @@ public sealed class AlertMonitor : IAlertRunner
     private readonly IAlertRepository _alerts;
     private readonly IMarketService _market;
     private readonly EmailDispatcher _email;
-    private readonly SupabaseGateway _gateway;
+    private readonly ISessionService _session;
 
     public AlertMonitor(
         IAlertRepository alerts,
         IMarketService market,
         EmailDispatcher email,
-        SupabaseGateway gateway)
+        ISessionService session)
     {
         _alerts = alerts;
         _market = market;
         _email = email;
-        _gateway = gateway;
+        _session = session;
     }
 
     public async Task<AlertRunSummary> RunOnceAsync(CancellationToken cancellationToken = default)
     {
-        var recipient = _gateway.Email;
+        var recipient = _session.Email;
 
         if (string.IsNullOrWhiteSpace(recipient))
         {
@@ -101,7 +101,7 @@ public sealed class AlertMonitor : IAlertRunner
                 continue;
             }
 
-            var message = AlertEmailBuilder.Build(recipient, alert, quote.Price, _gateway.FullName);
+            var message = AlertEmailBuilder.Build(recipient, alert, quote.Price, _session.FullName);
             var result = await _email.SendAsync(message, cancellationToken).ConfigureAwait(false);
 
             if (result.Success)

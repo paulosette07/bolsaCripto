@@ -31,7 +31,7 @@ Scripts (`web/package.json`): `dev`, `build`, `start`, `lint` (`eslint .`),
 | E-mail | `MailKit 4.18.2` (SMTP); Resend over `HttpClient` |
 | Session crypto | `System.Security.Cryptography.ProtectedData 8.0.0` (DPAPI) |
 | Tests | `xunit 2.5.3`, `Microsoft.NET.Test.Sdk 17.8.0`, `coverlet.collector 6.0.0` |
-| Assembly | `BolsaMonitor.exe`, `Version 1.3.2`, `FileVersion 1.3.2.0`, `AssemblyVersion 1.0.0.0` |
+| Assembly | `BolsaMonitor.exe`, `Version 1.3.3`, `FileVersion 1.3.3.0`, `AssemblyVersion 1.0.0.0` |
 
 The solution is `desktop/BolsaMonitor.slnx` (new XML format) — commands must use
 `.slnx`, not `.sln`.
@@ -81,7 +81,9 @@ rather than failing.
 Weakest → strongest:
 
 1. `appsettings.defaults.json` — **versioned**, public only (`ApiBaseUrl`,
-   `SupabaseUrl`, `SupabaseAnonKey`, `AlertPollMinutes`).
+   `AlertPollMinutes`). Since 1.3.3 the Supabase URL/anon key are **not** part of
+   the package: hosted mode authenticates through `/api/app/auth/*` and reads the
+   user's rows through `/api/app/portfolio|favorites|alerts`.
 2. `appsettings.json` — optional, per-machine, **git-ignored**, copied to output
    when present (`Condition="Exists('appsettings.json')"`).
 3. Environment variables prefixed `BOLSAMONITOR_`.
@@ -124,7 +126,7 @@ dotnet test desktop/src/BolsaMonitor.Core.Tests
 | Web lint | `cd web; npm run lint` |
 | Web build | `cd web; npm run build` |
 | Desktop build | `dotnet build desktop/BolsaMonitor.slnx` |
-| Desktop tests | `dotnet test desktop/src/BolsaMonitor.Core.Tests` — **88/88** |
+| Desktop tests | `dotnet test desktop/src/BolsaMonitor.Core.Tests` — **102/102** |
 
 Machine quirk: the shell is **PowerShell 5.1**. Commands must be single-line
 with `;` separators — `&` is a parse error and `&&` does not work.
@@ -144,9 +146,11 @@ with `;` separators — `&` is a parse error and `&&` does not work.
 5. **`avg_price` is BRL, always** — never write a converted value back.
 6. **Crypto rows must carry `crypto_id`** — DB CHECK enforces it; resolve via
    CoinGecko first (`withResolvedCryptoId`).
-7. **No secrets in the desktop package** — audit before publishing. The 1.3.2
-   release scanned all 532 files for `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`
-   and `VERCEL_OIDC_TOKEN`: zero hits. Keep it that way.
+7. **No keys at all in the desktop package** — audit before publishing. Since
+   1.3.3 the package carries only `ApiBaseUrl`: no provider key, no SMTP/Resend
+   credential, no Supabase URL/anon key. Scan the publish output for the real
+   project ref and the anon key as well — a hit there is a regression, not a
+   false positive.
 8. **`.gitignore` only sweeps `.tmp-*`** (leading dot) at the repo root, so any
    scratch file must start with `.tmp-` to stay out of git. Do not leave loose
    `tmp-*.mjs` files behind — they are not ignored.

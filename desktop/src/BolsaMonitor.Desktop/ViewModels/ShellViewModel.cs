@@ -36,7 +36,7 @@ public sealed partial class NavItem : ObservableObject
 public sealed partial class ShellViewModel : ObservableObject
 {
     private readonly AppOptions _options;
-    private readonly SupabaseGateway _gateway;
+    private readonly ISessionService _gateway;
     private readonly IAlertRunner _monitor;
     private readonly DashboardViewModel _dashboard;
     private readonly MarketViewModel _market;
@@ -45,7 +45,7 @@ public sealed partial class ShellViewModel : ObservableObject
 
     public ShellViewModel(
         AppOptions options,
-        SupabaseGateway gateway,
+        ISessionService gateway,
         IAlertRunner monitor,
         RateTickerViewModel rateTicker,
         DashboardViewModel dashboard,

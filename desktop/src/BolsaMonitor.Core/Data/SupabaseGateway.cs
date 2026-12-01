@@ -5,16 +5,13 @@ using Supabase;
 
 namespace BolsaMonitor.Core.Data;
 
-/// <summary>Resultado de uma tentativa de login.</summary>
-public sealed record AuthOutcome(bool Success, string? Error = null, bool EmailNotConfirmed = false);
-
 /// <summary>
-/// Dono único do `Supabase.Client` e da sessão no desktop.
+/// Dono único do `Supabase.Client` e da sessão no **modo direto**.
 ///
 /// O SDK é inicializado uma vez e reutilizado: criar um cliente por tela
 /// multiplicaria conexões e perderia o refresh automático do token.
 /// </summary>
-public sealed class SupabaseGateway
+public sealed class SupabaseGateway : ISessionService
 {
     private readonly AppOptions _options;
     private readonly SessionStore _sessionStore;
@@ -201,6 +198,37 @@ public sealed class SupabaseGateway
         finally
         {
             _sessionStore.Clear();
+        }
+    }
+
+    /// <summary>
+    /// No modo direto quem renova é o SDK (`AutoRefreshToken`): aqui só
+    /// conferimos que a sessão gravada ainda vale, para o `ApiClient` não
+    /// repetir uma chamada que vai falhar de novo.
+    /// </summary>
+    public async Task<bool> RefreshAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (_demo is not null)
+        {
+            return true;
+        }
+
+        if (_client is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            var session = await _client.Auth.RetrieveSessionAsync().ConfigureAwait(false);
+
+            return session is not null && _client.Auth.CurrentUser is not null;
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 

@@ -101,10 +101,15 @@ public partial class App : Application
         var viewModel = _services!.GetRequiredService<LoginViewModel>();
         var window = new LoginWindow(viewModel);
 
+        // `ShutdownMode` é `OnExplicitShutdown` (App.xaml) justamente porque
+        // aqui a janela de login fecha para dar lugar à shell: com o padrão
+        // `OnLastWindowClose` o simples fato de a coleção de janelas ficar
+        // vazia por um instante encerrava o processo antes da shell aparecer.
         var authenticated = window.ShowDialog() == true && window.Authenticated;
 
         if (!authenticated)
         {
+            // Fechou o login sem entrar (X ou Alt+F4): aí sim o app termina.
             Shutdown();
 
             return;
@@ -123,14 +128,17 @@ public partial class App : Application
         // Logout volta ao login; fechar a janela encerra o app.
         window.Closed += (_, _) =>
         {
-            if (window.SignedOut)
-            {
-                ShowLogin();
-            }
-            else
+            if (!window.SignedOut)
             {
                 Shutdown();
+
+                return;
             }
+
+            // O login entra pela fila do Dispatcher: abrir um `ShowDialog` de
+            // dentro do `Closed` deixaria a janela nova presa ao fechamento da
+            // antiga (e, no caminho inverso, mataria o processo).
+            Dispatcher.BeginInvoke(new Action(ShowLogin));
         };
 
         window.Show();
@@ -166,20 +174,29 @@ public partial class App : Application
 
         services.AddSingleton(options);
         services.AddSingleton<SessionStore>();
-        services.AddSingleton<SupabaseGateway>();
         services.AddSingleton<EmailDispatcher>();
         services.AddSingleton<RateTickerViewModel>();
 
         if (isDemo)
         {
+            // Demo: identidade fictícia em memória, sem Supabase e sem rede.
+            RegisterSupabaseSession(services);
             RegisterDemoData(services);
         }
         else if (options.UseHostedApi)
         {
+            // Release: o executável conhece só a URL do Bolsa Monitor. Login,
+            // refresh e dados do usuário passam pelo servidor, que é quem tem a
+            // chave do Supabase — nada de chave no pacote distribuído.
+            services.AddSingleton<ApiAuthGateway>();
+            services.AddSingleton<ISessionService>(provider =>
+                provider.GetRequiredService<ApiAuthGateway>());
+
             RegisterHostedData(services);
         }
         else
         {
+            RegisterSupabaseSession(services);
             RegisterDirectData(services);
         }
 
@@ -209,16 +226,27 @@ public partial class App : Application
         services.AddSingleton<IAlertRunner>(provider => provider.GetRequiredService<AlertMonitor>());
     }
 
+    /// <summary>Modo direto e demonstração: o Supabase é usado por dentro do app.</summary>
+    private static void RegisterSupabaseSession(IServiceCollection services)
+    {
+        services.AddSingleton<SupabaseGateway>();
+        services.AddSingleton<ISessionService>(provider => provider.GetRequiredService<SupabaseGateway>());
+    }
+
     /// <summary>
-    /// Release: os dados vêm do servidor do Bolsa Monitor, autenticados com o
-    /// token do próprio usuário. Nenhuma chave de provider mora no cliente — nem
-    /// a de e-mail, porque quem envia é o servidor.
+    /// Release: **tudo** vem do servidor do Bolsa Monitor, autenticado com o
+    /// token do próprio usuário.
+    ///
+    /// Inclui login e dados do usuário (carteira, favoritos, alertas). É o que
+    /// permite distribuir o executável sem a URL e a chave do Supabase: quem
+    /// conversa com o banco é o servidor, e o cliente carrega só a sessão do
+    /// usuário — que é dele, não do mantenedor.
     /// </summary>
     private static void RegisterHostedData(IServiceCollection services)
     {
         services.AddSingleton<ApiClient>(provider => new ApiClient(
             new HttpClient(),
-            provider.GetRequiredService<SupabaseGateway>(),
+            provider.GetRequiredService<ISessionService>(),
             provider.GetRequiredService<AppOptions>()));
 
         services.AddSingleton<IUsdRateService, ApiUsdRateService>();
@@ -227,12 +255,9 @@ public partial class App : Application
         services.AddSingleton<INewsService, ApiNewsService>();
         services.AddSingleton<IAlertRunner, ApiAlertRunner>();
 
-        // Carteira, favoritos e alertas continuam indo direto ao Supabase com o
-        // token do usuário: são dados dele, protegidos por RLS, e não passam por
-        // um servidor intermediário.
-        services.AddSingleton<IPortfolioRepository, PortfolioRepository>();
-        services.AddSingleton<IFavoriteRepository, FavoriteRepository>();
-        services.AddSingleton<IAlertRepository, AlertRepository>();
+        services.AddSingleton<IPortfolioRepository, ApiPortfolioRepository>();
+        services.AddSingleton<IFavoriteRepository, ApiFavoriteRepository>();
+        services.AddSingleton<IAlertRepository, ApiAlertRepository>();
     }
 
     /// <summary>

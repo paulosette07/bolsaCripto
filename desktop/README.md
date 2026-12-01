@@ -2,8 +2,8 @@
 
 Cliente Windows do Bolsa Monitor: acompanha cotações da B3 e criptomoedas em reais,
 controla a carteira em quantidade exata de cotas e dispara alertas de preço por e-mail.
-Usa o **mesmo Supabase** do app web, então carteira e alertas são compartilhados entre
-as duas interfaces.
+Usa a **mesma conta** do app web (servidor e banco), então carteira, favoritos e alertas
+são compartilhados entre as duas interfaces.
 
 ## Requisitos
 
@@ -31,13 +31,13 @@ O app tem três montagens, escolhidas em `App.xaml.cs` e em nenhum outro lugar:
 | **Direto** | `ApiBaseUrl` vazio | Brapi, CoinGecko, Yahoo e BCB consultados pelo app |
 | **Demonstração** | `--demo` na linha de comando | dados em memória, sem rede |
 
-No modo hospedado a release **não carrega chave de provider nenhuma**: nem Brapi, nem
-CoinGecko, nem Resend/SMTP. Quem tem as credenciais é o servidor. O que o app guarda é só
-`SupabaseUrl` + a chave **anon**, que é pública por design — a mesma que vai no navegador,
-com acesso limitado por RLS.
+No modo hospedado a release **não carrega chave nenhuma** — nem Brapi, nem CoinGecko, nem
+Resend/SMTP, nem a URL e a chave do Supabase. O executável conhece apenas `ApiBaseUrl`.
 
-Só o que é dado do usuário (carteira, favoritos, alertas) continua indo direto ao Supabase,
-com o token dele: são linhas protegidas por RLS e não passam por servidor intermediário.
+Quem fala com o Supabase é o servidor: login, renovação de sessão, carteira, favoritos e
+alertas passam por `/api/app/*`, autenticados com o token do próprio usuário. O que o app
+grava em disco é apenas esse par de tokens (access + refresh), cifrado com DPAPI no perfil
+do Windows — é dado do usuário, não credencial do serviço.
 
 Precedência de configuração, do mais fraco ao mais forte: `appsettings.defaults.json` →
 `appsettings.json` → variáveis de ambiente `BOLSAMONITOR_*`.
@@ -68,8 +68,8 @@ Serve para revisar layout e fluxo completo sem configurar nada.
 ## Configuração
 
 **No modo hospedado não é preciso criar arquivo nenhum**: `appsettings.defaults.json`
-(versionado, só dados públicos) já aponta para o servidor e para o Supabase. Baixar o
-executável e abrir basta.
+(versionado, só dados públicos) traz o `ApiBaseUrl` do servidor. Baixar o executável e
+abrir basta — e não há URL nem chave de banco no pacote.
 
 Para o modo **direto**, copie o modelo e preencha as chaves do seu provedor:
 
@@ -85,16 +85,17 @@ só o `SupabaseUrl`, por exemplo, sem repetir o resto.
 | Chave | Para que serve |
 | --- | --- |
 | `ApiBaseUrl` | Endereço do servidor. **Preenchido = modo hospedado**; vazio = modo direto. |
-| `SupabaseUrl` / `SupabaseAnonKey` | Login e persistência. Sem eles o app abre a tela de login já avisando que falta configuração. |
+| `SupabaseUrl` / `SupabaseAnonKey` | **Só no modo direto.** Login e acesso ao banco pelo próprio app. No modo hospedado são ignorados. |
 | `BrapiToken` | Só no modo direto. Sem token a Brapi responde com limite menor. |
 | `CoinGeckoApiKey` | Só no modo direto. Enviado como `x-cg-demo-api-key`. |
 | `EmailProvider` | Só no modo direto: `resend` (padrão) ou `smtp`. |
 | `ResendApiKey` / `ResendFrom` | Envio via Resend (modo direto). |
 | `SmtpHost` / `SmtpPort` / `SmtpSecure` / `SmtpUser` / `SmtpPassword` / `SmtpFrom` | Envio via SMTP (modo direto; ex.: Gmail com senha de app). |
 
-Só Supabase é obrigatório. No modo direto, sem e-mail configurado o app funciona
-normalmente e mostra um aviso na tela de Alertas — você continua vendo quais alertas
-seriam disparados. No modo hospedado esse aviso nem aparece: quem envia é o servidor.
+No modo direto, `SupabaseUrl`/`SupabaseAnonKey` são obrigatórios. Sem e-mail configurado o
+app funciona normalmente e mostra um aviso na tela de Alertas — você continua vendo quais
+alertas seriam disparados. No modo hospedado nada disso é necessário: a autenticação e o
+envio são do servidor e esse aviso nem aparece.
 
 ## Alertas
 
@@ -121,9 +122,10 @@ rodam no mesmo minuto.
 dotnet test desktop/src/BolsaMonitor.Core.Tests
 ```
 
-88 testes: matemática da carteira, avaliação de alertas, formatação pt-BR, parsing de RSS e
-o **contrato JSON** de `/api/app/*` (`ApiJsonTests`). São testes puros: nenhum toca rede,
-banco ou disco.
+102 testes: matemática da carteira, avaliação de alertas, formatação pt-BR, parsing de RSS e
+o **contrato JSON** de `/api/app/*` — `ApiJsonTests` (mercado), `AccountJsonTests` (sessão) e
+`RowsJsonTests` (carteira, favoritos, alertas). São testes puros: nenhum toca rede, banco ou
+disco.
 
 O bloco de contrato existe porque o desktop hospedado não vê o código da web: se um campo
 mudar de nome no servidor, o app quebraria em produção sem build vermelho. Cada teste fixa
@@ -138,7 +140,7 @@ desktop/
     ├── BolsaMonitor.Core/          # sem WPF: pode ser testado e reusado
     │   ├── Alerts/                 # AlertEvaluator (regras), IAlertRunner, AlertMonitor (execução local)
     │   ├── Api/                    # cliente do servidor (/api/app/*), DTOs e parsers do JSON
-    │   ├── Data/                   # SupabaseGateway e repositórios
+    │   ├── Data/                   # ISessionService + repositórios (Supabase no modo direto, API no hospedado)
     │   ├── Email/                  # Resend, SMTP e o HTML do e-mail
     │   ├── Formatting/             # BrlFormat — moeda, percentual, datas em pt-BR
     │   ├── Market/                 # Brapi, CoinGecko e o serviço que unifica os dois

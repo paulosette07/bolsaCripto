@@ -18,9 +18,10 @@
     </None>
 
     <!--
-      appsettings.defaults.json é versionado e contém só dados públicos
-      (ApiBaseUrl + URL/chave anon do Supabase). Carregado antes do
-      appsettings.json, que continua tendo a palavra final.
+      appsettings.defaults.json é versionado e contém só dados públicos: hoje,
+      apenas o ApiBaseUrl. A URL e a chave do Supabase NÃO entram no pacote —
+      login, carteira, favoritos e alertas passam pelo servidor do Bolsa
+      Monitor. Carregado antes do appsettings.json, que tem a palavra final.
     -->
     <None Include="appsettings.defaults.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -55,9 +56,21 @@
     <Product>Bolsa Monitor</Product>
     <Company>Bolsa Monitor</Company>
     <Description>Monitor de cotações da B3 e criptomoedas, com carteira e alertas.</Description>
-    <Version>1.3.2</Version>
-    <FileVersion>1.3.2.0</FileVersion>
+    <Version>1.3.3</Version>
+    <FileVersion>1.3.3.0</FileVersion>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
   </PropertyGroup>
+
+  <!--
+    Os pacotes nativos do SkiaSharp trazem PDBs enormes (libSkiaSharp.pdb ~80 MB
+    e libHarfBuzzSharp.pdb ~20 MB). Eles não servem para depurar o executável
+    distribuído e só inflam o pacote, então saem do publish.
+  -->
+  <Target Name="RemovePublishSymbols" AfterTargets="Publish">
+    <ItemGroup>
+      <PublishSymbolsToDelete Include="$(PublishDir)**\*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(PublishSymbolsToDelete)" ContinueOnError="true" />
+  </Target>
 
 </Project>

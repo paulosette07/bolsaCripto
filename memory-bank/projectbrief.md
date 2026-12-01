@@ -14,7 +14,8 @@ bolsa/
 
 - Repository: `https://github.com/paulosette07/bolsaCripto` (branch `main`)
 - Web production URL: `https://bolsa-monitor.vercel.app`
-- Current release: **desktop v1.3.2** (tag `v1.3.2`, commit `8b110b5`)
+- Current release: **desktop v1.3.3** (tag `v1.3.3`; work in progress on top of
+  `8b110b5`)
 - Language of the product and of all user-facing text: **Portuguese (pt-BR)**.
   Code identifiers and comments are also pt-BR in the domain layer.
 
@@ -35,11 +36,13 @@ bolsa/
 
 ## Scope boundaries (explicit, load-bearing decisions)
 
-- **The desktop release ships with no secrets.** No Brapi token, no CoinGecko
-  key, no Resend/SMTP credential, no Supabase service key. Market data and
-  e-mail delivery happen on the server through `/api/app/*` authenticated by the
-  end user's own bearer token. Only `SupabaseUrl` + the publishable/anon key
-  travel in the package (public by design, constrained by RLS).
+- **The desktop release ships with no keys at all.** No Brapi token, no
+  CoinGecko key, no Resend/SMTP credential, no Supabase service key **and, since
+  1.3.3, no Supabase URL/anon key either**. Market data, e-mail delivery, login
+  and the user's own rows (portfolio, favorites, alerts) all go through
+  `/api/app/*`, authenticated by the end user's own bearer token; the server is
+  the only place that knows the Supabase project. The package carries a single
+  value: `ApiBaseUrl`.
 - **Currency is asymmetric on purpose.** Stocks/FIIs are *always* in BRL —
   price, market value, profit. Only **crypto** follows the user's Real/Dólar
   preference. Converting a B3 paper would display a number that is never
@@ -66,7 +69,7 @@ bolsa/
 
 - `web`: `npx tsc --noEmit`, `npm run lint`, `npm run build` clean.
 - `desktop`: `dotnet build desktop/BolsaMonitor.slnx` and
-  `dotnet test desktop/src/BolsaMonitor.Core.Tests` — **88/88** passing.
+  `dotnet test desktop/src/BolsaMonitor.Core.Tests` — **102/102** passing.
 - Published desktop `.exe` opens, logs in with a real site account and shows
   live data (verified in 1.3.2 on a clean machine).
 - Deploy order matters: **web first, desktop package second**, because the

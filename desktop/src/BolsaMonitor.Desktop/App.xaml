@@ -1,6 +1,13 @@
-﻿<Application x:Class="BolsaMonitor.Desktop.App"
+﻿<!--
+    `OnExplicitShutdown` é obrigatório aqui: o app troca de janela em vez de
+    abrir uma shell em cima da outra. Fechar o login para abrir a shell (ou a
+    shell para voltar ao login) zeraria a coleção de janelas e o padrão
+    `OnLastWindowClose` encerraria o processo. Quem decide o fim é o App.xaml.cs.
+-->
+<Application x:Class="BolsaMonitor.Desktop.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnExplicitShutdown"
              xmlns:conv="clr-namespace:BolsaMonitor.Desktop.Converters"
              xmlns:vm="clr-namespace:BolsaMonitor.Desktop.ViewModels"
              xmlns:views="clr-namespace:BolsaMonitor.Desktop.Views">

@@ -90,6 +90,85 @@ internal sealed record AlertCheckPayload(
     List<string>? Errors,
     string? Error);
 
+internal sealed record SessionPayload(
+    string? AccessToken,
+    string? RefreshToken,
+    long? ExpiresAt,
+    SessionUserPayload? User,
+    string? Error,
+    bool? EmailNotConfirmed);
+
+internal sealed record SessionUserPayload(string? Id, string? Email, string? FullName);
+
+internal sealed record PortfolioListPayload(
+    List<PortfolioItemPayload>? Positions,
+    PortfolioItemPayload? Position,
+    string? Error);
+
+internal sealed record PortfolioItemPayload(
+    [property: JsonPropertyName("id")] string? Id,
+    [property: JsonPropertyName("user_id")] string? UserId,
+    [property: JsonPropertyName("ticker")] string? Ticker,
+    [property: JsonPropertyName("asset_type")] string? AssetType,
+    [property: JsonPropertyName("crypto_id")] string? CryptoId,
+    [property: JsonPropertyName("quantity")] decimal? Quantity,
+    [property: JsonPropertyName("avg_price")] decimal? AvgPrice,
+    [property: JsonPropertyName("notes")] string? Notes,
+    [property: JsonPropertyName("created_at")] string? CreatedAt,
+    [property: JsonPropertyName("updated_at")] string? UpdatedAt);
+
+internal sealed record FavoritesListPayload(
+    List<FavoriteItemPayload>? Favorites,
+    bool? Favorited,
+    string? Error);
+
+internal sealed record FavoriteItemPayload(
+    [property: JsonPropertyName("id")] string? Id,
+    [property: JsonPropertyName("user_id")] string? UserId,
+    [property: JsonPropertyName("ticker")] string? Ticker,
+    [property: JsonPropertyName("asset_type")] string? AssetType,
+    [property: JsonPropertyName("crypto_id")] string? CryptoId,
+    [property: JsonPropertyName("created_at")] string? CreatedAt);
+
+internal sealed record AlertsListPayload(
+    List<AlertItemPayload>? Alerts,
+    AlertItemPayload? Alert,
+    string? Error);
+
+internal sealed record AlertItemPayload(
+    [property: JsonPropertyName("id")] string? Id,
+    [property: JsonPropertyName("user_id")] string? UserId,
+    [property: JsonPropertyName("ticker")] string? Ticker,
+    [property: JsonPropertyName("asset_type")] string? AssetType,
+    [property: JsonPropertyName("crypto_id")] string? CryptoId,
+    [property: JsonPropertyName("condition")] string? Condition,
+    [property: JsonPropertyName("target_price")] decimal? TargetPrice,
+    [property: JsonPropertyName("is_active")] bool? IsActive,
+    [property: JsonPropertyName("cooldown_minutes")] int? CooldownMinutes,
+    [property: JsonPropertyName("last_notified_at")] string? LastNotifiedAt,
+    [property: JsonPropertyName("last_checked_price")] decimal? LastCheckedPrice,
+    [property: JsonPropertyName("created_at")] string? CreatedAt,
+    [property: JsonPropertyName("updated_at")] string? UpdatedAt);
+
+internal sealed record AlertEventsListPayload(
+    List<AlertEventItemPayload>? Events,
+    string? Error);
+
+internal sealed record AlertEventItemPayload(
+    [property: JsonPropertyName("id")] string? Id,
+    [property: JsonPropertyName("alert_id")] string? AlertId,
+    [property: JsonPropertyName("user_id")] string? UserId,
+    [property: JsonPropertyName("ticker")] string? Ticker,
+    [property: JsonPropertyName("asset_type")] string? AssetType,
+    [property: JsonPropertyName("condition")] string? Condition,
+    [property: JsonPropertyName("target_price")] decimal? TargetPrice,
+    [property: JsonPropertyName("price_at_trigger")] decimal? PriceAtTrigger,
+    [property: JsonPropertyName("sent_via")] string? SentVia,
+    [property: JsonPropertyName("provider")] string? Provider,
+    [property: JsonPropertyName("status")] string? Status,
+    [property: JsonPropertyName("error_message")] string? ErrorMessage,
+    [property: JsonPropertyName("created_at")] string? CreatedAt);
+
 internal sealed record FxPayload(
     decimal? Rate,
     decimal? ChangePercent,

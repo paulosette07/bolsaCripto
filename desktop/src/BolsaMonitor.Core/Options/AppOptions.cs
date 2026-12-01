@@ -67,6 +67,16 @@ public sealed class AppOptions
     public bool IsSupabaseConfigured =>
         !string.IsNullOrWhiteSpace(SupabaseUrl) && !string.IsNullOrWhiteSpace(SupabaseAnonKey);
 
+    /// <summary>
+    /// Há como autenticar neste computador?
+    ///
+    /// No **modo hospedado** sempre há: quem fala com o Supabase é o servidor,
+    /// então `SupabaseUrl`/`SupabaseAnonKey` nem existem no pacote da release.
+    /// No **modo direto** só há com as duas preenchidas — é o caso de quem
+    /// compilou o código e apontou o app para o próprio projeto.
+    /// </summary>
+    public bool IsAuthConfigured => UseHostedApi || IsSupabaseConfigured;
+
     public bool IsResendConfigured => !string.IsNullOrWhiteSpace(ResendApiKey);
 
     public bool IsSmtpConfigured =>
