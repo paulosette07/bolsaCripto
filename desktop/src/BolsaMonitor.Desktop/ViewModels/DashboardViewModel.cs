@@ -71,8 +71,8 @@ public sealed partial class DashboardViewModel : PageViewModel
     /// alertas e em que moeda a cripto está. A B3 é sempre em reais.
     /// </summary>
     public override string Subtitle =>
-        $"{_positionsCount} {(_positionsCount == 1 ? "ativo na carteira" : "ativos na carteira")}" +
-        $"{(_missingQuotesCount > 0 ? $" · {_missingQuotesCount} sem cotação" : string.Empty)}" +
+        $"{PositionsCount} {(PositionsCount == 1 ? "ativo na carteira" : "ativos na carteira")}" +
+        $"{(MissingQuotesCount > 0 ? $" · {MissingQuotesCount} sem cotação" : string.Empty)}" +
         $"{(ActiveAlertsCount > 0 ? $" · {ActiveAlertsCount} alertas ativos" : string.Empty)}" +
         $" · B3 em reais, cripto em {(_preference.Currency == DisplayCurrency.Usd ? "dólares" : "reais")}.";
 
@@ -118,6 +118,10 @@ public sealed partial class DashboardViewModel : PageViewModel
     private int _activeAlertsCount;
 
     partial void OnActiveAlertsCountChanged(int value) => OnPropertyChanged(nameof(Subtitle));
+
+    partial void OnPositionsCountChanged(int value) => OnPropertyChanged(nameof(Subtitle));
+
+    partial void OnMissingQuotesCountChanged(int value) => OnPropertyChanged(nameof(Subtitle));
 
     // ---- patrimônio e resultado, separados por tipo de ativo ----
 
