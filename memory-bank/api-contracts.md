@@ -221,7 +221,9 @@ Response `200`:
 `rate: null`** — the client shows "—" rather than treating it as an error.
 
 The desktop **Settings** screen reads this route to show the day's rate with its
-source and reference date; the Real/Dólar choice itself is a client preference
+source and reference date — and, when the crypto preference is **Real**, it says
+"não se aplica (cripto em reais)" instead, because displaying a rate would imply
+a conversion that is not happening. The Real/Dólar choice itself is a client preference
 (`PreferencesStore` → `%APPDATA%\BolsaMonitor\preferences.json`, one entry per
 e-mail) and only reaches the server as the `currency` query/body field of
 `/api/app/quotes` and `/api/app/history`.

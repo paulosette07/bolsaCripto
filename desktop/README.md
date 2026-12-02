@@ -108,7 +108,9 @@ A tela **Configurações** (1.4.0) concentra duas coisas:
   evento `Changed` de que as telas dependem. Ações e FIIs **nunca** mudam de moeda: a B3
   negocia em reais e converter o preço inventaria um número.
 - **Câmbio do dia** — valor de `GET /api/fx` com a fonte (`bcb`, `yahoo` ou `none`) e a data
-  de referência, para o usuário saber sobre qual cotação a conversão foi feita.
+  de referência, para o usuário saber sobre qual cotação a conversão foi feita. Com a cripto
+  em **real** o bloco diz "não se aplica (cripto em reais)": não há conversão acontecendo, e
+  exibir uma taxa ali sugeriria que existe.
 
 A preferência é **do cliente, não da conta no servidor**: fica em
 `%APPDATA%\BolsaMonitor\preferences.json`, com uma entrada por e-mail (o modo `--demo` usa a
