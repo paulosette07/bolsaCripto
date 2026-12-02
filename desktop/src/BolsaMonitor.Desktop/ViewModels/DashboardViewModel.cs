@@ -8,6 +8,7 @@ using BolsaMonitor.Core.Market;
 using BolsaMonitor.Core.Models;
 using BolsaMonitor.Core.News;
 using BolsaMonitor.Core.Portfolio;
+using BolsaMonitor.Core.Preferences;
 using BolsaMonitor.Desktop.Charts;
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -44,6 +45,7 @@ public sealed partial class DashboardViewModel : PageViewModel
     private readonly IMarketService _market;
     private readonly IMacroService _macro;
     private readonly INewsService _news;
+    private readonly DisplayCurrencyPreference _preference;
     private readonly Dictionary<NewsScope, IReadOnlyList<NewsItemView>> _newsCache = new();
 
     public DashboardViewModel(
@@ -51,18 +53,28 @@ public sealed partial class DashboardViewModel : PageViewModel
         IAlertRepository alerts,
         IMarketService market,
         IMacroService macro,
-        INewsService news)
+        INewsService news,
+        DisplayCurrencyPreference preference)
     {
         _portfolio = portfolio;
         _alerts = alerts;
         _market = market;
         _macro = macro;
         _news = news;
+        _preference = preference;
     }
 
     public override string Title => "Painel";
 
-    public override string Subtitle => "Visão consolidada da sua carteira e do mercado.";
+    /// <summary>
+    /// Resumo do topo, como na web: quantos ativos, quantos sem cotação, quantos
+    /// alertas e em que moeda a cripto está. A B3 é sempre em reais.
+    /// </summary>
+    public override string Subtitle =>
+        $"{_positionsCount} {(_positionsCount == 1 ? "ativo na carteira" : "ativos na carteira")}" +
+        $"{(_missingQuotesCount > 0 ? $" · {_missingQuotesCount} sem cotação" : string.Empty)}" +
+        $"{(ActiveAlertsCount > 0 ? $" · {ActiveAlertsCount} alertas ativos" : string.Empty)}" +
+        $" · B3 em reais, cripto em {(_preference.Currency == DisplayCurrency.Usd ? "dólares" : "reais")}.";
 
     public ObservableCollection<PositionView> TopPositions { get; } = new();
 
@@ -105,6 +117,45 @@ public sealed partial class DashboardViewModel : PageViewModel
     [ObservableProperty]
     private int _activeAlertsCount;
 
+    partial void OnActiveAlertsCountChanged(int value) => OnPropertyChanged(nameof(Subtitle));
+
+    // ---- patrimônio e resultado, separados por tipo de ativo ----
+
+    [ObservableProperty]
+    private string _stocksValueText = BrlFormat.Currency(0m);
+
+    [ObservableProperty]
+    private string _stocksValueHint = "Nenhuma ação ou FII na carteira";
+
+    [ObservableProperty]
+    private string _cryptoValueText = BrlFormat.Currency(0m);
+
+    [ObservableProperty]
+    private string _cryptoValueHint = "Nenhuma cripto na carteira";
+
+    [ObservableProperty]
+    private string _stocksProfitText = BrlFormat.SignedCurrency(0m);
+
+    [ObservableProperty]
+    private decimal _stocksProfitTone;
+
+    [ObservableProperty]
+    private string _stocksProfitHint = "Sem ativos da B3";
+
+    [ObservableProperty]
+    private string _cryptoProfitText = BrlFormat.SignedCurrency(0m);
+
+    [ObservableProperty]
+    private decimal _cryptoProfitTone;
+
+    [ObservableProperty]
+    private string _cryptoProfitHint = "Sem cripto na carteira";
+
+    /// <summary>Alertas ativos, do mais recente para o mais antigo.</summary>
+    public ObservableCollection<ActiveAlertItem> ActiveAlerts { get; } = new();
+
+    public bool HasActiveAlerts => ActiveAlerts.Count > 0;
+
     [ObservableProperty]
     private int _missingQuotesCount;
 
@@ -138,14 +189,17 @@ public sealed partial class DashboardViewModel : PageViewModel
         RunGuardedAsync(async () =>
         {
             var rows = await _portfolio.ListAsync(cancellationToken).ConfigureAwait(true);
+
+            // A cripto segue a moeda de Configurações; ações e FIIs ficam em reais.
             var quotes = rows.Count > 0
                 ? await _market.GetQuoteMapAsync(
                         rows.Select(row => new AssetRef(row.Ticker, AssetTypeExtensions.FromDbValue(row.AssetType), row.CryptoId)),
+                        _preference.Currency,
                         cancellationToken)
                     .ConfigureAwait(true)
                 : new Dictionary<string, Quote>();
 
-            var positions = PortfolioCalculator.Build(rows, quotes);
+            var positions = PortfolioCalculator.Build(rows, quotes, _preference.Currency);
             var summary = PortfolioCalculator.Summarize(positions);
 
             TotalValueText = BrlFormat.Currency(summary.TotalValue);
@@ -155,6 +209,8 @@ public sealed partial class DashboardViewModel : PageViewModel
             ProfitPercent = summary.TotalProfitPercent;
             PositionsCount = summary.PositionsCount;
             MissingQuotesCount = summary.MissingQuotesCount;
+
+            ApplyGroups(summary);
 
             TopPositions.Clear();
 
@@ -168,6 +224,23 @@ public sealed partial class DashboardViewModel : PageViewModel
             var alerts = await _alerts.ListAsync(cancellationToken).ConfigureAwait(true);
             ActiveAlertsCount = alerts.Count(alert => alert.IsActive);
 
+            ActiveAlerts.Clear();
+
+            foreach (var alert in alerts.Where(alert => alert.IsActive).Take(4))
+            {
+                ActiveAlerts.Add(new ActiveAlertItem(
+                    alert.Ticker.ToUpperInvariant(),
+                    string.Equals(alert.Condition, BolsaMonitor.Core.Alerts.AlertEvaluator.Below, StringComparison.OrdinalIgnoreCase)
+                        ? "abaixo de"
+                        : "acima de",
+                    BrlFormat.Price(alert.TargetPrice),
+                    alert.LastCheckedPrice is { } checkedPrice
+                        ? $"último: {BrlFormat.Price(checkedPrice)}"
+                        : "aguardando verificação"));
+            }
+
+            OnPropertyChanged(nameof(HasActiveAlerts));
+
             var featured = positions.FirstOrDefault()?.Let(position => new AssetRef(position.Ticker, position.AssetType, position.CryptoId))
                 ?? FallbackAsset;
 
@@ -176,6 +249,48 @@ public sealed partial class DashboardViewModel : PageViewModel
             await LoadMacroAsync(cancellationToken).ConfigureAwait(true);
             await LoadNewsAsync(cancellationToken).ConfigureAwait(true);
         });
+
+    /// <summary>
+    /// Preenche os quatro cartões de patrimônio/resultado com os dois grupos que
+    /// nunca se somam: B3 em reais e cripto na moeda escolhida.
+    /// </summary>
+    private void ApplyGroups(PortfolioSummary summary)
+    {
+        var stocks = summary.Stocks;
+        var crypto = summary.Crypto;
+
+        StocksValueText = BrlFormat.Currency(stocks.TotalValue, DisplayCurrency.Brl);
+        StocksValueHint = stocks.PositionsCount == 0
+            ? "Nenhuma ação ou FII na carteira"
+            : stocks.DayChangePercent != 0m
+                ? $"{BrlFormat.SignedCurrency(stocks.DayChangeValue, DisplayCurrency.Brl)} hoje ({BrlFormat.Percent(stocks.DayChangePercent)})"
+                : $"Custo: {BrlFormat.Currency(stocks.TotalCost, DisplayCurrency.Brl)}";
+
+        CryptoValueText = BrlFormat.Currency(crypto.TotalValue, crypto.Currency);
+        CryptoValueHint = crypto.PositionsCount == 0
+            ? "Nenhuma cripto na carteira"
+            : crypto.DayChangePercent != 0m
+                ? $"{BrlFormat.SignedCurrency(crypto.DayChangeValue, crypto.Currency)} hoje ({BrlFormat.Percent(crypto.DayChangePercent)})"
+                : $"Custo: {BrlFormat.Currency(crypto.TotalCost, crypto.Currency)}";
+
+        StocksProfitText = BrlFormat.SignedCurrency(stocks.TotalProfit, DisplayCurrency.Brl);
+        StocksProfitTone = stocks.TotalProfit;
+        StocksProfitHint = stocks.TotalProfitPercent is { } stockPercent
+            ? $"{BrlFormat.Percent(stockPercent)} sobre o custo"
+            : stocks.PositionsCount == 0
+                ? "Sem ativos da B3"
+                : "Informe o preço médio para calcular";
+
+        CryptoProfitText = BrlFormat.SignedCurrency(crypto.TotalProfit, crypto.Currency);
+        CryptoProfitTone = crypto.TotalProfit;
+        CryptoProfitHint = crypto.TotalProfitPercent is { } cryptoPercent
+            ? $"{BrlFormat.Percent(cryptoPercent)} sobre o custo"
+            : crypto.PositionsCount == 0
+                ? "Sem cripto na carteira"
+                : "Informe o preço médio para calcular";
+
+        OnPropertyChanged(nameof(Subtitle));
+    }
 
     /// <summary>
     /// Indicadores macro e juros. Falha aqui não vira mensagem de erro na tela:
@@ -325,6 +440,9 @@ public sealed partial class DashboardViewModel : PageViewModel
 
 /// <summary>Linha da lista de atalhos de mercado.</summary>
 public sealed record WatchlistItem(string Ticker, string Name, decimal Price, decimal ChangePercent, AssetType AssetType);
+
+/// <summary>Alerta ativo resumido no Painel.</summary>
+public sealed record ActiveAlertItem(string Ticker, string ConditionLabel, string TargetText, string LastCheckedText);
 
 internal static class FunctionalExtensions
 {

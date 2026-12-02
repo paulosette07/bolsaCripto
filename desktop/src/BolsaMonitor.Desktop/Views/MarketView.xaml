@@ -358,6 +358,201 @@
                 </StackPanel>
             </Border>
 
+            <!--
+                Proventos: só papéis da B3 pagam dividendo. Tudo aqui é em reais,
+                mesmo com a cripto em dólar — provento da B3 é pago em reais.
+            -->
+            <Border Style="{StaticResource Card}"
+                    Margin="0,0,0,14"
+                    Visibility="{Binding IsStockAsset, Converter={StaticResource BoolToVisible}}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel>
+                            <TextBlock Text="Proventos" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="Dividendos e rendimentos dos últimos 12 meses, em reais"
+                                       Style="{StaticResource Caption}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+
+                        <Border Grid.Column="1"
+                                Background="{StaticResource SurfaceRaisedBrush}"
+                                CornerRadius="10"
+                                Padding="9,2"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding HasDividends, Converter={StaticResource BoolToVisible}}">
+                            <TextBlock Text="{Binding DividendFrequencyText}"
+                                       Style="{StaticResource Caption}"
+                                       Foreground="{StaticResource UpBrush}" />
+                        </Border>
+                    </Grid>
+
+                    <!-- Sem dados: explica o motivo em vez de sumir -->
+                    <Border Background="{StaticResource SurfaceAltBrush}"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            Visibility="{Binding HasDividends, Converter={StaticResource InverseBoolToVisible}}">
+                        <TextBlock Text="{Binding DividendEmptyText}"
+                                   Style="{StaticResource Caption}"
+                                   TextWrapping="Wrap" />
+                    </Border>
+
+                    <StackPanel Visibility="{Binding HasDividends, Converter={StaticResource BoolToVisible}}">
+                        <UniformGrid Columns="4" Margin="0,0,0,12">
+                            <Border Background="{StaticResource CanvasBrush}"
+                                    BorderBrush="{StaticResource LineBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12,10"
+                                    Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="DIVIDEND YIELD 12M" Style="{StaticResource Caption}" FontSize="9" />
+                                    <TextBlock Text="{Binding DividendYieldText}"
+                                               Style="{StaticResource Numeric}"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Margin="0,4,0,0" />
+                                    <TextBlock Text="sobre o preço atual"
+                                               Style="{StaticResource Caption}"
+                                               FontSize="10"
+                                               Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{StaticResource CanvasBrush}"
+                                    BorderBrush="{StaticResource LineBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12,10"
+                                    Margin="4,0,4,0">
+                                <StackPanel>
+                                    <TextBlock Text="PAGO EM 12 MESES" Style="{StaticResource Caption}" FontSize="9" />
+                                    <TextBlock Text="{Binding DividendPaidText}"
+                                               Style="{StaticResource Numeric}"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Margin="0,4,0,0" />
+                                    <TextBlock Text="por cota"
+                                               Style="{StaticResource Caption}"
+                                               FontSize="10"
+                                               Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{StaticResource CanvasBrush}"
+                                    BorderBrush="{StaticResource LineBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12,10"
+                                    Margin="4,0,4,0">
+                                <StackPanel>
+                                    <TextBlock Text="PERIODICIDADE" Style="{StaticResource Caption}" FontSize="9" />
+                                    <TextBlock Text="{Binding DividendFrequencyText}"
+                                               Style="{StaticResource Numeric}"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Margin="0,4,0,0" />
+                                    <TextBlock Text="{Binding DividendFrequencyDescription}"
+                                               Style="{StaticResource Caption}"
+                                               FontSize="10"
+                                               TextWrapping="Wrap"
+                                               Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{StaticResource CanvasBrush}"
+                                    BorderBrush="{StaticResource LineBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12,10"
+                                    Margin="8,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="MÉDIA POR PAGAMENTO" Style="{StaticResource Caption}" FontSize="9" />
+                                    <TextBlock Text="{Binding DividendAverageText}"
+                                               Style="{StaticResource Numeric}"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"
+                                               Margin="0,4,0,0" />
+                                    <TextBlock Text="{Binding DividendPaymentsText}"
+                                               Style="{StaticResource Caption}"
+                                               FontSize="10"
+                                               Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <!-- Projeção de renda com a quantidade em carteira -->
+                        <Border Background="{StaticResource UpSoftBrush}"
+                                BorderBrush="{StaticResource UpBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,10"
+                                Margin="0,0,0,12"
+                                Visibility="{Binding HasDividendIncome, Converter={StaticResource BoolToVisible}}">
+                            <TextBlock Text="{Binding DividendIncomeText}"
+                                       FontSize="12"
+                                       Foreground="{StaticResource InkBrush}"
+                                       TextWrapping="Wrap" />
+                        </Border>
+
+                        <Border Style="{StaticResource Divider}" Margin="0,0,0,8" />
+
+                        <TextBlock Text="ÚLTIMOS PROVENTOS"
+                                   Style="{StaticResource Caption}"
+                                   FontSize="9"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,4" />
+
+                        <ItemsControl ItemsSource="{Binding DividendHistory}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,3,0,3">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding DateText}"
+                                                       FontFamily="{StaticResource NumericFont}"
+                                                       FontSize="11"
+                                                       Foreground="{StaticResource InkMutedBrush}" />
+                                            <Border Background="{StaticResource SurfaceRaisedBrush}"
+                                                    CornerRadius="8"
+                                                    Padding="6,1"
+                                                    Margin="8,0,0,0"
+                                                    VerticalAlignment="Center"
+                                                    Visibility="{Binding IsLatest, Converter={StaticResource BoolToVisible}}">
+                                                <TextBlock Text="mais recente"
+                                                           Style="{StaticResource Caption}"
+                                                           FontSize="9" />
+                                            </Border>
+                                        </StackPanel>
+
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding AmountText}"
+                                                   FontFamily="{StaticResource NumericFont}"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource InkBrush}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="{Binding DividendNextText}"
+                                   Style="{StaticResource Caption}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
         </StackPanel>
     </ScrollViewer>
 </UserControl>

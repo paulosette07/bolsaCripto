@@ -86,51 +86,74 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <UniformGrid Columns="3" Margin="0,0,0,14">
-                <Border Style="{StaticResource Card}" Margin="0,0,10,0">
+            <!--
+                Quatro cartões, dois por tipo de ativo. B3 e cripto nunca são
+                somados: cada um aparece na sua própria moeda.
+            -->
+            <UniformGrid Columns="4" Margin="0,0,0,14">
+                <Border Style="{StaticResource Card}" Margin="0,0,8,0">
                     <StackPanel>
-                        <TextBlock Text="PATRIMÔNIO" Style="{StaticResource Caption}" />
-                        <TextBlock Text="{Binding TotalValueText}" Style="{StaticResource NumericLarge}" Margin="0,6,0,0" />
-                        <WrapPanel Margin="0,6,0,0">
-                            <TextBlock Text="{Binding DayChangeText}"
-                                       FontFamily="{StaticResource NumericFont}"
-                                       FontSize="11"
-                                       Foreground="{Binding DayChangePercent, Converter={StaticResource ChangeBrush}}" />
-                            <TextBlock Text="{Binding DayChangePercent, Converter={StaticResource Percent}}"
-                                       FontFamily="{StaticResource NumericFont}"
-                                       FontSize="11"
-                                       Margin="6,0,0,0"
-                                       Foreground="{Binding DayChangePercent, Converter={StaticResource ChangeBrush}}" />
-                            <TextBlock Text=" hoje" Style="{StaticResource Caption}" />
-                        </WrapPanel>
-                    </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource Card}" Margin="5,0,5,0">
-                    <StackPanel>
-                        <TextBlock Text="RESULTADO" Style="{StaticResource Caption}" />
-                        <TextBlock Text="{Binding ProfitText}"
-                                   Style="{StaticResource NumericLarge}"
+                        <TextBlock Text="PATRIMÔNIO B3" Style="{StaticResource Caption}" />
+                        <TextBlock Text="{Binding StocksValueText}"
+                                   Style="{StaticResource Numeric}"
+                                   FontSize="20"
+                                   FontWeight="SemiBold"
                                    Margin="0,6,0,0"
-                                   Foreground="{Binding ProfitPercent, Converter={StaticResource ProfitBrush}}" />
-                        <WrapPanel Margin="0,6,0,0">
-                            <TextBlock Text="{Binding ProfitPercent, Converter={StaticResource NullablePercent}}"
-                                       FontFamily="{StaticResource NumericFont}"
-                                       FontSize="11"
-                                       Foreground="{Binding ProfitPercent, Converter={StaticResource ProfitBrush}}" />
-                            <TextBlock Text=" sobre o custo" Style="{StaticResource Caption}" />
-                        </WrapPanel>
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding StocksValueHint}"
+                                   Style="{StaticResource Caption}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource Card}" Margin="10,0,0,0">
+                <Border Style="{StaticResource Card}" Margin="4,0,4,0">
                     <StackPanel>
-                        <TextBlock Text="CARTEIRA" Style="{StaticResource Caption}" />
-                        <TextBlock Text="{Binding PositionsCount}" Style="{StaticResource NumericLarge}" Margin="0,6,0,0" />
-                        <WrapPanel Margin="0,6,0,0">
-                            <TextBlock Text="{Binding ActiveAlertsCount}" Style="{StaticResource Numeric}" FontSize="11" />
-                            <TextBlock Text=" alertas ativos" Style="{StaticResource Caption}" />
-                        </WrapPanel>
+                        <TextBlock Text="CRIPTO" Style="{StaticResource Caption}" />
+                        <TextBlock Text="{Binding CryptoValueText}"
+                                   Style="{StaticResource Numeric}"
+                                   FontSize="20"
+                                   FontWeight="SemiBold"
+                                   Margin="0,6,0,0"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding CryptoValueHint}"
+                                   Style="{StaticResource Caption}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="4,0,4,0">
+                    <StackPanel>
+                        <TextBlock Text="RESULTADO B3" Style="{StaticResource Caption}" />
+                        <TextBlock Text="{Binding StocksProfitText}"
+                                   Style="{StaticResource Numeric}"
+                                   FontSize="20"
+                                   FontWeight="SemiBold"
+                                   Margin="0,6,0,0"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{Binding StocksProfitTone, Converter={StaticResource ProfitBrush}}" />
+                        <TextBlock Text="{Binding StocksProfitHint}"
+                                   Style="{StaticResource Caption}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="8,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="RESULTADO CRIPTO" Style="{StaticResource Caption}" />
+                        <TextBlock Text="{Binding CryptoProfitText}"
+                                   Style="{StaticResource Numeric}"
+                                   FontSize="20"
+                                   FontWeight="SemiBold"
+                                   Margin="0,6,0,0"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{Binding CryptoProfitTone, Converter={StaticResource ProfitBrush}}" />
+                        <TextBlock Text="{Binding CryptoProfitHint}"
+                                   Style="{StaticResource Caption}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
                     </StackPanel>
                 </Border>
             </UniformGrid>
@@ -422,6 +445,51 @@
                     </StackPanel>
                 </Border>
             </Grid>
+
+            <!-- Alertas ativos: os mesmos que disparam e-mail -->
+            <Border Style="{StaticResource Card}"
+                    Margin="0,14,0,0"
+                    Visibility="{Binding HasActiveAlerts, Converter={StaticResource BoolToVisible}}">
+                <StackPanel>
+                    <TextBlock Text="Alertas ativos" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="Disparam e-mail quando o preço atingir a condição"
+                               Style="{StaticResource Caption}"
+                               Margin="0,3,0,12" />
+
+                    <ItemsControl ItemsSource="{Binding ActiveAlerts}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,9">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <WrapPanel>
+                                        <TextBlock Text="{Binding Ticker}"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource InkBrush}" />
+                                        <TextBlock Text="{Binding ConditionLabel}"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource InkMutedBrush}"
+                                                   Margin="5,0,0,0" />
+                                        <TextBlock Text="{Binding TargetText}"
+                                                   FontFamily="{StaticResource NumericFont}"
+                                                   FontSize="12"
+                                                   Foreground="{StaticResource InkBrush}"
+                                                   Margin="5,0,0,0" />
+                                    </WrapPanel>
+
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding LastCheckedText}"
+                                               Style="{StaticResource Caption}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
 
         </StackPanel>
     </ScrollViewer>

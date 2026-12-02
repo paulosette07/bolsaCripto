@@ -9,6 +9,7 @@ using BolsaMonitor.Core.Market;
 using BolsaMonitor.Core.News;
 using BolsaMonitor.Core.Options;
 using BolsaMonitor.Core.Persistence;
+using BolsaMonitor.Core.Preferences;
 using BolsaMonitor.Desktop.Demo;
 using BolsaMonitor.Desktop.ViewModels;
 using BolsaMonitor.Desktop.Views;
@@ -174,6 +175,10 @@ public partial class App : Application
 
         services.AddSingleton(options);
         services.AddSingleton<SessionStore>();
+
+        // Preferências do usuário (moeda da cripto), gravadas em %APPDATA%.
+        services.AddSingleton<PreferencesStore>();
+        services.AddSingleton<DisplayCurrencyPreference>();
         services.AddSingleton<EmailDispatcher>();
         services.AddSingleton<RateTickerViewModel>();
 
@@ -205,6 +210,7 @@ public partial class App : Application
         services.AddTransient<MarketViewModel>();
         services.AddTransient<PortfolioViewModel>();
         services.AddTransient<AlertsViewModel>();
+        services.AddTransient<SettingsViewModel>();
         services.AddTransient<ShellViewModel>();
 
         return services.BuildServiceProvider();
@@ -220,6 +226,7 @@ public partial class App : Application
         services.AddSingleton<IPortfolioRepository, DemoPortfolioRepository>();
         services.AddSingleton<IFavoriteRepository, DemoFavoriteRepository>();
         services.AddSingleton<IAlertRepository, DemoAlertRepository>();
+        services.AddSingleton<IDividendService, DemoDividendService>();
 
         // No demo o monitor roda em memória; nada sai por e-mail.
         services.AddSingleton<AlertMonitor>();
@@ -258,6 +265,9 @@ public partial class App : Application
         services.AddSingleton<IPortfolioRepository, ApiPortfolioRepository>();
         services.AddSingleton<IFavoriteRepository, ApiFavoriteRepository>();
         services.AddSingleton<IAlertRepository, ApiAlertRepository>();
+
+        // Proventos também vêm do servidor: o pacote não consulta o Yahoo.
+        services.AddSingleton<IDividendService, ApiDividendService>();
     }
 
     /// <summary>
@@ -280,6 +290,10 @@ public partial class App : Application
         services.AddSingleton<IPortfolioRepository, PortfolioRepository>();
         services.AddSingleton<IFavoriteRepository, FavoriteRepository>();
         services.AddSingleton<IAlertRepository, AlertRepository>();
+
+        // Proventos: modo direto consulta o Yahoo, como a web faz no servidor.
+        services.AddSingleton(_ => new YahooDividendClient(new HttpClient()));
+        services.AddSingleton<IDividendService, DividendService>();
 
         // Yahoo atende índice/câmbio/commodity e é a reserva do câmbio; tem
         // HttpClient próprio porque o host muda em caso de rate limit.

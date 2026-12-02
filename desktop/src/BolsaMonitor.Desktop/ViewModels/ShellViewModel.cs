@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using BolsaMonitor.Core.Alerts;
 using BolsaMonitor.Core.Data;
 using BolsaMonitor.Core.Options;
+using BolsaMonitor.Core.Preferences;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -42,6 +43,8 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly MarketViewModel _market;
     private readonly PortfolioViewModel _portfolio;
     private readonly AlertsViewModel _alerts;
+    private readonly SettingsViewModel _settings;
+    private readonly DisplayCurrencyPreference _preference;
 
     public ShellViewModel(
         AppOptions options,
@@ -51,7 +54,9 @@ public sealed partial class ShellViewModel : ObservableObject
         DashboardViewModel dashboard,
         MarketViewModel market,
         PortfolioViewModel portfolio,
-        AlertsViewModel alerts)
+        AlertsViewModel alerts,
+        SettingsViewModel settings,
+        DisplayCurrencyPreference preference)
     {
         _options = options;
         _gateway = gateway;
@@ -61,13 +66,16 @@ public sealed partial class ShellViewModel : ObservableObject
         _market = market;
         _portfolio = portfolio;
         _alerts = alerts;
+        _settings = settings;
+        _preference = preference;
 
         NavItems = new ObservableCollection<NavItem>
         {
             new("dashboard", "Painel"),
             new("market", "Mercado"),
             new("portfolio", "Carteira"),
-            new("alerts", "Alertas")
+            new("alerts", "Alertas"),
+            new("config", "Configurações")
         };
 
         _currentPage = _dashboard;
@@ -123,6 +131,11 @@ public sealed partial class ShellViewModel : ObservableObject
 
         UserInitials = BuildInitials(UserName);
 
+        // A moeda da cripto é uma preferência da conta: carrega agora, antes de
+        // a primeira página pedir cotação.
+        _preference.BindUser(_gateway.Email);
+        _preference.Changed += OnDisplayCurrencyChanged;
+
         // No modo hospedado quem envia o e-mail é o servidor, então a ausência
         // de Resend/SMTP aqui não é problema — avisar seria ruído.
         _alerts.SetEmailWarning(!_options.UseHostedApi && !_options.IsEmailConfigured
@@ -145,6 +158,7 @@ public sealed partial class ShellViewModel : ObservableObject
             "market" => (PageViewModel)_market,
             "portfolio" => _portfolio,
             "alerts" => _alerts,
+            "config" => _settings,
             _ => _dashboard
         };
 
@@ -171,6 +185,24 @@ public sealed partial class ShellViewModel : ObservableObject
 
     [RelayCommand]
     private Task RefreshAsync() => CurrentPage.LoadAsync();
+
+    /// <summary>
+    /// A moeda mudou em Configurações: a página aberta precisa recarregar, porque
+    /// preço, patrimônio e resultado de cripto passam a ser exibidos na outra
+    /// moeda. As demais recarregam sozinhas ao serem abertas.
+    /// </summary>
+    private async void OnDisplayCurrencyChanged(object? sender, EventArgs e)
+    {
+        try
+        {
+            await CurrentPage.LoadAsync().ConfigureAwait(true);
+        }
+        catch (Exception exception)
+        {
+            // A troca de moeda não pode derrubar a shell; o erro aparece na página.
+            ToastMessage = $"Não foi possível recarregar a tela: {exception.Message}";
+        }
+    }
 
     /// <summary>Uma rodada de verificação de alertas (timer da janela ou botão manual).</summary>
     public async Task CheckAlertsAsync(bool announce = false)

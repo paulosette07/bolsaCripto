@@ -218,6 +218,39 @@ public static class ApiJson
             errors.Count > 0 ? string.Join(" · ", errors) : null);
     }
 
+    /// <summary>
+    /// Proventos de `GET /api/app/dividends`.
+    ///
+    /// Devolve `null` quando o servidor não conseguiu montar a ficha: o Mercado
+    /// segue com cotação e gráfico, apenas sem a seção de proventos.
+    /// </summary>
+    public static DividendMetrics? ParseDividend(string json)
+    {
+        var payload = Deserialize<DividendPayload>(json);
+        var ticker = payload.Ticker?.Trim().ToUpperInvariant();
+
+        if (string.IsNullOrEmpty(ticker) || payload.HasDividends is not true)
+        {
+            return null;
+        }
+
+        return new DividendMetrics(
+            ticker,
+            payload.TrailingTwelveMonths ?? 0m,
+            payload.DividendYield,
+            payload.PaymentsLastYear ?? 0,
+            ParseFrequency(payload.Frequency),
+            payload.AveragePayment,
+            ToPayment(payload.LastPayment),
+            ParseDate(payload.EstimatedNextPayment),
+            (payload.History ?? [])
+                .Select(ToPayment)
+                .Where(payment => payment is not null)
+                .Select(payment => payment!)
+                .ToList(),
+            true);
+    }
+
     /// <summary>Dólar de `GET /api/fx`.</summary>
     public static UsdRateSnapshot? ParseFx(string json)
     {
@@ -293,6 +326,27 @@ public static class ApiJson
             string.IsNullOrWhiteSpace(item.Currency) ? "BRL" : item.Currency!.ToUpperInvariant(),
             string.IsNullOrWhiteSpace(item.LogoUrl) ? null : item.LogoUrl,
             ParseTimestamp(item.UpdatedAt) ?? DateTimeOffset.UtcNow);
+    }
+
+    private static DividendFrequency ParseFrequency(string? frequency) =>
+        frequency?.Trim().ToLowerInvariant() switch
+        {
+            "monthly" => DividendFrequency.Monthly,
+            "quarterly" => DividendFrequency.Quarterly,
+            "semiannual" => DividendFrequency.Semiannual,
+            "annual" => DividendFrequency.Annual,
+            "irregular" => DividendFrequency.Irregular,
+            _ => DividendFrequency.None
+        };
+
+    private static DividendPayment? ToPayment(DividendPaymentPayload? payload)
+    {
+        if (payload is null || payload.Amount is not { } amount || ParseDate(payload.Date) is not { } date)
+        {
+            return null;
+        }
+
+        return new DividendPayment(date, amount);
     }
 
     private static MacroUnit ParseUnit(string? unit) => unit?.Trim().ToLowerInvariant() switch

@@ -4,6 +4,7 @@ using BolsaMonitor.Core.Data;
 using BolsaMonitor.Core.Formatting;
 using BolsaMonitor.Core.Market;
 using BolsaMonitor.Core.Models;
+using BolsaMonitor.Core.Preferences;
 using BolsaMonitor.Desktop.Charts;
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -61,20 +62,32 @@ public sealed partial class MarketViewModel : PageViewModel
 
     private readonly IMarketService _market;
     private readonly IFavoriteRepository _favorites;
+    private readonly IDividendService _dividends;
+    private readonly IPortfolioRepository _portfolio;
+    private readonly DisplayCurrencyPreference _preference;
     private CancellationTokenSource? _searchCts;
     private IReadOnlyList<FavoriteRow> _favoriteRows = Array.Empty<FavoriteRow>();
 
     /// <summary>
-    /// Moeda que o usuário escolheu para cripto. Sobrevive à troca de ativo — a
-    /// B3 é sempre em reais — e é a que a faixa de favoritos segue: favoritar ou
-    /// abrir uma ação não devolve a tela para o real.
+    /// Moeda que o usuário escolheu para cripto — a mesma de Configurações, agora
+    /// compartilhada. Sobrevive à troca de ativo (a B3 é sempre em reais) e é a
+    /// que a faixa de favoritos segue: favoritar ou abrir uma ação não devolve a
+    /// tela para o real.
     /// </summary>
-    private DisplayCurrency _preferredCurrency = DisplayCurrency.Brl;
+    private DisplayCurrency PreferredCurrency => _preference.Currency;
 
-    public MarketViewModel(IMarketService market, IFavoriteRepository favorites)
+    public MarketViewModel(
+        IMarketService market,
+        IFavoriteRepository favorites,
+        IDividendService dividends,
+        IPortfolioRepository portfolio,
+        DisplayCurrencyPreference preference)
     {
         _market = market;
         _favorites = favorites;
+        _dividends = dividends;
+        _portfolio = portfolio;
+        _preference = preference;
 
         Ranges = new ObservableCollection<RangeOption>(
             Enum.GetValues<MarketRange>().Select(range => new RangeOption(range, range.ToLabel())));
@@ -83,7 +96,7 @@ public sealed partial class MarketViewModel : PageViewModel
             Enum.GetValues<DisplayCurrency>().Select(currency => new CurrencyOption(currency)));
 
         SelectRange(MarketRange.OneMonth);
-        SelectCurrency(DisplayCurrency.Brl);
+        SelectCurrency(PreferredCurrency);
     }
 
     public override string Title => "Mercado";
@@ -354,7 +367,7 @@ public sealed partial class MarketViewModel : PageViewModel
                 quotes = await _market
                     .GetQuoteMapAsync(
                         rows.Select(row => row.ToAssetRef()),
-                        _preferredCurrency,
+                        PreferredCurrency,
                         cancellationToken)
                     .ConfigureAwait(true);
             }
@@ -431,7 +444,7 @@ public sealed partial class MarketViewModel : PageViewModel
     private async Task LoadAssetAsync(AssetRef asset, MarketRange range, CancellationToken cancellationToken)
     {
         // Bolsa ignora a escolha de moeda: reais são a única cotação real da B3.
-        var currency = DisplayCurrencyExtensions.ForAsset(asset.AssetType, _preferredCurrency);
+        var currency = DisplayCurrencyExtensions.ForAsset(asset.AssetType, PreferredCurrency);
         CanSwitchCurrency = asset.AssetType == AssetType.Crypto;
         SelectCurrency(currency);
 
@@ -459,6 +472,174 @@ public sealed partial class MarketViewModel : PageViewModel
 
         ApplyChart(history.Points, quote.ChangePercent);
         UpdateCurrentFavoriteState();
+
+        await LoadDividendsAsync(quote, cancellationToken).ConfigureAwait(true);
+    }
+
+    // ---- proventos (só ações e FIIs têm) ----
+
+    /// <summary>O ativo aberto é da B3 — só ele mostra a ficha de proventos.</summary>
+    [ObservableProperty]
+    private bool _isStockAsset;
+
+    /// <summary>`false` quando não houve pagamento nos últimos 24 meses.</summary>
+    [ObservableProperty]
+    private bool _hasDividends;
+
+    [ObservableProperty]
+    private string _dividendYieldText = "—";
+
+    [ObservableProperty]
+    private string _dividendPaidText = "—";
+
+    [ObservableProperty]
+    private string _dividendFrequencyText = "—";
+
+    [ObservableProperty]
+    private string _dividendFrequencyDescription = string.Empty;
+
+    [ObservableProperty]
+    private string _dividendAverageText = "—";
+
+    [ObservableProperty]
+    private string _dividendPaymentsText = string.Empty;
+
+    [ObservableProperty]
+    private string _dividendNextText = string.Empty;
+
+    /// <summary>Projeção de renda com a quantidade que o usuário já tem.</summary>
+    [ObservableProperty]
+    private string _dividendIncomeText = string.Empty;
+
+    [ObservableProperty]
+    private string _dividendEmptyText = string.Empty;
+
+    public bool HasDividendIncome => !string.IsNullOrWhiteSpace(DividendIncomeText);
+
+    partial void OnDividendIncomeTextChanged(string value) =>
+        OnPropertyChanged(nameof(HasDividendIncome));
+
+    /// <summary>Últimos proventos, do mais recente para o mais antigo.</summary>
+    public ObservableCollection<DividendHistoryItem> DividendHistory { get; } = new();
+
+    /// <summary>
+    /// Carrega a ficha de proventos do ativo aberto.
+    ///
+    /// Roda depois da cotação e nunca derruba o Mercado: sem ficha, o cartão
+    /// mostra o motivo e preço/gráfico continuam na tela.
+    /// </summary>
+    private async Task LoadDividendsAsync(Quote quote, CancellationToken cancellationToken)
+    {
+        IsStockAsset = quote.AssetType == AssetType.Stock;
+        HasDividends = false;
+        DividendHistory.Clear();
+        DividendIncomeText = string.Empty;
+
+        if (!IsStockAsset)
+        {
+            DividendEmptyText = string.Empty;
+
+            return;
+        }
+
+        // Provento é pago em reais: o yield usa o preço em BRL mesmo em modo dólar.
+        var priceInBrl = DisplayCurrencyExtensions.FromCode(quote.Currency) == DisplayCurrency.Brl
+            ? quote.Price
+            : (decimal?)null;
+
+        DividendMetrics? metrics;
+
+        try
+        {
+            metrics = await _dividends.GetAsync(quote.Ticker, priceInBrl, cancellationToken).ConfigureAwait(true);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            metrics = null;
+        }
+
+        if (metrics is null)
+        {
+            DividendEmptyText = "Não foi possível carregar os proventos deste ativo agora.";
+
+            return;
+        }
+
+        if (!metrics.HasDividends)
+        {
+            DividendEmptyText = "Este ativo não distribuiu proventos nos últimos 24 meses.";
+
+            return;
+        }
+
+        HasDividends = true;
+        DividendEmptyText = string.Empty;
+        DividendYieldText = metrics.DividendYield is { } yield ? BrlFormat.PercentPlain(yield) : "—";
+        DividendPaidText = BrlFormat.Currency(metrics.TrailingTwelveMonths);
+        DividendFrequencyText = metrics.Frequency.Label();
+        DividendFrequencyDescription = metrics.Frequency.Description();
+        DividendAverageText = metrics.AveragePayment is { } average ? BrlFormat.Currency(average) : "—";
+        DividendPaymentsText = metrics.PaymentsLastYear == 1
+            ? "1 pagamento em 12m"
+            : $"{metrics.PaymentsLastYear} pagamentos em 12m";
+        DividendNextText = metrics.EstimatedNextPayment is { } next
+            ? $"Próximo provento estimado em {next:dd/MM/yyyy}, projetando o intervalo médio entre pagamentos."
+            : "Sem estimativa de próximo provento.";
+
+        foreach (var payment in metrics.History.Take(6))
+        {
+            DividendHistory.Add(new DividendHistoryItem(
+                payment.Date.ToString("dd/MM/yyyy", BrlFormat.Culture),
+                BrlFormat.Currency(payment.Amount),
+                metrics.LastPayment?.Date == payment.Date));
+        }
+
+        DividendIncomeText = await BuildIncomeProjectionAsync(metrics, quote.Ticker, cancellationToken)
+            .ConfigureAwait(true);
+    }
+
+    /// <summary>Quanto o ritmo atual renderia por ano com a quantidade em carteira.</summary>
+    private async Task<string> BuildIncomeProjectionAsync(
+        DividendMetrics metrics,
+        string ticker,
+        CancellationToken cancellationToken)
+    {
+        decimal? quantity = null;
+
+        try
+        {
+            var rows = await _portfolio.ListAsync(cancellationToken).ConfigureAwait(true);
+
+            quantity = rows
+                .Where(row => string.Equals(row.Ticker, ticker, StringComparison.OrdinalIgnoreCase))
+                .Where(row => AssetTypeExtensions.FromDbValue(row.AssetType) == AssetType.Stock)
+                .Select(row => (decimal?)row.Quantity)
+                .FirstOrDefault();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return string.Empty;
+        }
+
+        if (quantity is not > 0m)
+        {
+            return string.Empty;
+        }
+
+        var perShare = DividendCalculator.ProjectAnnualDividend(metrics);
+
+        if (perShare is null)
+        {
+            return string.Empty;
+        }
+
+        var annual = perShare.Value * quantity.Value;
+        var monthly = metrics.Frequency.PaymentsPerYear() is null
+            ? string.Empty
+            : $" (≈ {BrlFormat.Currency(annual / 12m)} por mês em média)";
+
+        return $"Com {BrlFormat.Quantity(quantity.Value)} cotas, o ritmo atual projeta " +
+               $"{BrlFormat.Currency(annual)} por ano em proventos{monthly}.";
     }
 
     [RelayCommand]
@@ -469,12 +650,14 @@ public sealed partial class MarketViewModel : PageViewModel
             return;
         }
 
-        if (option.Currency == _preferredCurrency && option.Currency == SelectedCurrency)
+        if (option.Currency == PreferredCurrency && option.Currency == SelectedCurrency)
         {
             return;
         }
 
-        _preferredCurrency = option.Currency;
+        // Alternar a moeda numa cotação vira o padrão do app, como na web: é o
+        // que "sempre exibir cripto em dólar" significa na prática.
+        _preference.Set(option.Currency);
         SelectCurrency(option.Currency);
 
         var asset = SelectedAsset is null
@@ -517,3 +700,6 @@ public sealed partial class MarketViewModel : PageViewModel
         }
     }
 }
+
+/// <summary>Linha do histórico de proventos da ficha do ativo.</summary>
+public sealed record DividendHistoryItem(string DateText, string AmountText, bool IsLatest);

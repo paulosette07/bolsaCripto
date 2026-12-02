@@ -80,6 +80,21 @@ internal sealed record NewsItemPayload(
     string? Scope,
     string? Summary);
 
+internal sealed record DividendPayload(
+    string? Ticker,
+    decimal? TrailingTwelveMonths,
+    decimal? DividendYield,
+    int? PaymentsLastYear,
+    string? Frequency,
+    decimal? AveragePayment,
+    DividendPaymentPayload? LastPayment,
+    string? EstimatedNextPayment,
+    List<DividendPaymentPayload>? History,
+    bool? HasDividends,
+    string? Error);
+
+internal sealed record DividendPaymentPayload(string? Date, decimal? Amount);
+
 internal sealed record AlertCheckPayload(
     bool? Ok,
     int? AlertsChecked,

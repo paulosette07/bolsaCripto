@@ -1,3 +1,66 @@
+# Versão 1.4.0 — o desktop alcança a web: proventos, Configurações e carteira por moeda
+
+## 1. O que entrou
+
+| Recurso | Onde | Regra |
+| --- | --- | --- |
+| Ficha de **proventos** | Mercado | Yield 12m, total pago, periodicidade inferida, média, histórico e projeção de renda |
+| Tela **Configurações** | Menu lateral | Moeda das criptomoedas, câmbio do dia e as regras que nunca mudam |
+| **Patrimônio e resultado separados** | Painel e Carteira | Quatro cartões: B3, cripto, resultado B3 e resultado cripto — nunca somando reais com dólares |
+| **Alertas ativos** | Painel | Ativo, condição, alvo e último preço verificado |
+| **Editar posição** | Carteira | Quantidade e preço médio sem apagar e recadastrar |
+| **Subtítulo dinâmico** | Painel | Ativos, sem cotação, alertas ativos e a moeda da cripto |
+
+## 2. Proventos sem depender de chave
+
+O desktop hospedado não fala com provedores — quem fala é o servidor. A ficha estreia com
+uma rota nova:
+
+```
+GET /api/app/dividends?ticker=PETR4&price=38.42    (Authorization: Bearer <token>)
+```
+
+`price` é opcional: sem ele o yield vem nulo em vez de inventado. Yield, total pago e
+projeção são sempre em reais. Falha de rede, ativo sem proventos ou rota fora não derrubam
+a cotação — `IDividendService` é separado de `IMarketService` para isso.
+
+No modo direto a ficha vem do Yahoo (`chart?events=div`); no `--demo`, de um catálogo fixo.
+A matemática é uma porta fiel de `web/lib/market/fundamentals.ts` (`DividendCalculator`).
+
+## 3. Configurações gravadas por conta
+
+A escolha Real/Dólar virou preferência do app, em
+`%APPDATA%\BolsaMonitor\preferences.json`, por e-mail — o equivalente ao cookie
+`bm-display-currency` do site. Trocar a moeda recarrega a página atual; a B3 fica em reais.
+
+## 4. Carteira por grupo
+
+`PortfolioCalculator` devolve grupos separados (`Stocks` em BRL, `Crypto` na moeda
+escolhida) e `marketValueBrl` só para a barra de alocação. Custos e resultados só se somam
+quando os dois grupos estão na mesma moeda.
+
+## 5. Como foi verificado
+
+- `dotnet test` — **115/115** (13 novos: proventos, cadência, yield sem preço e a
+  preferência por conta, incluindo arquivo corrompido).
+- `npx tsc --noEmit`, `eslint .` e `next build` limpos, com `/api/app/dividends` no mapa.
+- Executável em `--demo`, tela por tela, por UI Automation: Painel com os quatro cartões e
+  a lista de alertas; Mercado com a ficha de proventos (yield 19,26%, R$ 7,40 pagos,
+  trimestral, média R$ 1,85); Carteira com os quatro cartões, barra de alocação e painel de
+  edição; Configurações com os cartões de moeda e o câmbio.
+
+## 6. Ordem de publicação (importante)
+
+**Suba a web primeiro**: o app 1.4.0 chama `/api/app/dividends`. Contra um servidor 1.3.3
+a ficha fica vazia — o app não quebra, mas o recurso não existe.
+
+## 7. Banco de dados
+
+Nenhuma migração. Proventos vêm do provedor na hora e a preferência de moeda é arquivo
+local; o Supabase segue com `0001_init.sql` e `0002_favorites.sql`.
+
+---
+
 # Versão 1.3.3 — o executável não carrega mais nenhuma chave do Supabase
 
 ## 1. O que mudou

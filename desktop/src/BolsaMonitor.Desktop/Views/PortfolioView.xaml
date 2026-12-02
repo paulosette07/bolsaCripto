@@ -42,47 +42,80 @@
                            TextWrapping="Wrap" />
             </Border>
 
-            <!-- Resumo -->
+            <!--
+                Quatro cartões, dois por tipo de ativo. B3 em reais, cripto na
+                moeda de Configurações — os dois grupos nunca são somados.
+            -->
             <UniformGrid Columns="4" Margin="0,0,0,14">
                 <Border Style="{StaticResource Card}" Margin="0,0,8,0">
                     <StackPanel>
-                        <TextBlock Text="PATRIMÔNIO" Style="{StaticResource Caption}" />
-                        <TextBlock Text="{Binding TotalValueText}" Style="{StaticResource Numeric}" FontSize="19" Margin="0,6,0,0" />
-                    </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource Card}" Margin="4,0,4,0">
-                    <StackPanel>
-                        <TextBlock Text="CUSTO" Style="{StaticResource Caption}" />
-                        <TextBlock Text="{Binding TotalCostText}" Style="{StaticResource Numeric}" FontSize="19" Margin="0,6,0,0" />
-                    </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource Card}" Margin="4,0,4,0">
-                    <StackPanel>
-                        <TextBlock Text="RESULTADO" Style="{StaticResource Caption}" />
-                        <TextBlock Text="{Binding ProfitText}"
+                        <TextBlock Text="PATRIMÔNIO B3" Style="{StaticResource Caption}" />
+                        <TextBlock Text="{Binding StocksValueText}"
                                    Style="{StaticResource Numeric}"
                                    FontSize="19"
+                                   FontWeight="SemiBold"
                                    Margin="0,6,0,0"
-                                   Foreground="{Binding ProfitPercent, Converter={StaticResource ProfitBrush}}" />
-                        <TextBlock Text="{Binding ProfitPercent, Converter={StaticResource NullablePercent}}"
-                                   FontFamily="{StaticResource NumericFont}"
-                                   FontSize="10"
-                                   Foreground="{Binding ProfitPercent, Converter={StaticResource ProfitBrush}}" />
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding StocksValueHint}"
+                                   Style="{StaticResource Caption}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="4,0,4,0">
+                    <StackPanel>
+                        <TextBlock Text="CRIPTO" Style="{StaticResource Caption}" />
+                        <TextBlock Text="{Binding CryptoValueText}"
+                                   Style="{StaticResource Numeric}"
+                                   FontSize="19"
+                                   FontWeight="SemiBold"
+                                   Margin="0,6,0,0"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding CryptoValueHint}"
+                                   Style="{StaticResource Caption}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="4,0,4,0">
+                    <StackPanel>
+                        <TextBlock Text="RESULTADO B3" Style="{StaticResource Caption}" />
+                        <TextBlock Text="{Binding StocksProfitText}"
+                                   Style="{StaticResource Numeric}"
+                                   FontSize="19"
+                                   FontWeight="SemiBold"
+                                   Margin="0,6,0,0"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{Binding StocksProfitTone, Converter={StaticResource ProfitBrush}}" />
+                        <TextBlock Text="{Binding StocksProfitHint}"
+                                   Style="{StaticResource Caption}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
                     </StackPanel>
                 </Border>
 
                 <Border Style="{StaticResource Card}" Margin="8,0,0,0">
                     <StackPanel>
-                        <TextBlock Text="BOLSA / CRIPTO" Style="{StaticResource Caption}" />
-                        <TextBlock Text="{Binding AllocationText}" Style="{StaticResource Numeric}" FontSize="15" Margin="0,6,0,0" />
+                        <TextBlock Text="RESULTADO CRIPTO" Style="{StaticResource Caption}" />
+                        <TextBlock Text="{Binding CryptoProfitText}"
+                                   Style="{StaticResource Numeric}"
+                                   FontSize="19"
+                                   FontWeight="SemiBold"
+                                   Margin="0,6,0,0"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{Binding CryptoProfitTone, Converter={StaticResource ProfitBrush}}" />
+                        <TextBlock Text="{Binding CryptoProfitHint}"
+                                   Style="{StaticResource Caption}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
                     </StackPanel>
                 </Border>
             </UniformGrid>
 
-            <!-- Barra de alocação -->
-            <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,14">
+            <!-- Barra de alocação: só compara os grupos, em reais -->
+            <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,6">
                 <Grid Height="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="{Binding StockBarWidth}" />
@@ -91,6 +124,87 @@
                     <Border Background="{StaticResource UpBrush}" CornerRadius="4,0,0,4" />
                     <Border Grid.Column="1" Background="#6366F1" CornerRadius="0,4,4,0" />
                 </Grid>
+            </Border>
+
+            <TextBlock Text="{Binding AllocationText}"
+                       Style="{StaticResource Caption}"
+                       Margin="2,0,0,14" />
+
+            <!-- Painel de edição da posição aberta -->
+            <Border Style="{StaticResource Card}"
+                    Margin="0,0,0,14"
+                    Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisible}}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel>
+                            <TextBlock Text="Editar posição" Style="{StaticResource SectionTitle}" />
+                            <WrapPanel Margin="0,3,0,0">
+                                <TextBlock Text="{Binding EditingPosition.Ticker}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource InkBrush}" />
+                                <TextBlock Text="{Binding EditingPosition.Name}"
+                                           Style="{StaticResource Caption}"
+                                           Margin="8,0,0,0" />
+                            </WrapPanel>
+                        </StackPanel>
+
+                        <Button Grid.Column="1"
+                                Content="Cancelar"
+                                Style="{StaticResource GhostButton}"
+                                Command="{Binding CancelEditCommand}"
+                                VerticalAlignment="Center" />
+                    </Grid>
+
+                    <Border Background="{StaticResource DownSoftBrush}"
+                            BorderBrush="#3A2020"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10,8"
+                            Margin="0,0,0,12"
+                            Visibility="{Binding EditMessage, Converter={StaticResource NullToVisible}}">
+                        <TextBlock Text="{Binding EditMessage}"
+                                   FontSize="12"
+                                   Foreground="{StaticResource InkBrush}"
+                                   TextWrapping="Wrap" />
+                    </Border>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Quantidade" Style="{StaticResource Label}" />
+                            <TextBox Style="{StaticResource Field}"
+                                     Text="{Binding EditQuantity, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                            <TextBlock Text="Preço médio (R$)" Style="{StaticResource Label}" />
+                            <TextBox Style="{StaticResource Field}"
+                                     Text="{Binding EditAvgPrice, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+
+                        <Button Grid.Column="2"
+                                Content="Salvar"
+                                Style="{StaticResource PrimaryButton}"
+                                Command="{Binding SaveEditCommand}"
+                                VerticalAlignment="Bottom" />
+                    </Grid>
+
+                    <TextBlock Text="Preço médio é gravado em reais. Deixar em branco mantém o custo desconhecido — o resultado não é calculado sem ele."
+                               Style="{StaticResource Caption}"
+                               TextWrapping="Wrap"
+                               Margin="0,10,0,0" />
+                </StackPanel>
             </Border>
 
             <Grid>
@@ -104,7 +218,7 @@
                     <StackPanel>
                         <StackPanel Margin="18,16,18,10">
                             <TextBlock Text="Posições" Style="{StaticResource SectionTitle}" />
-                            <TextBlock Text="Ordenadas por valor de mercado"
+                            <TextBlock Text="Clique em editar para ajustar quantidade ou preço médio"
                                        Style="{StaticResource Caption}"
                                        Margin="0,3,0,0" />
                         </StackPanel>
@@ -115,17 +229,18 @@
                         <Grid Margin="18,8,18,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="80" />
-                                <ColumnDefinition Width="94" />
-                                <ColumnDefinition Width="94" />
-                                <ColumnDefinition Width="60" />
-                                <ColumnDefinition Width="32" />
+                                <ColumnDefinition Width="72" />
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="56" />
+                                <ColumnDefinition Width="100" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="ATIVO" Style="{StaticResource TableHeaderText}" />
                             <TextBlock Grid.Column="1" Text="QTD." Style="{StaticResource TableHeaderText}" TextAlignment="Right" />
                             <TextBlock Grid.Column="2" Text="PREÇO" Style="{StaticResource TableHeaderText}" TextAlignment="Right" />
-                            <TextBlock Grid.Column="3" Text="VALOR" Style="{StaticResource TableHeaderText}" TextAlignment="Right" />
-                            <TextBlock Grid.Column="4" Text="DIA" Style="{StaticResource TableHeaderText}" TextAlignment="Right" />
+                            <TextBlock Grid.Column="3" Text="DIA" Style="{StaticResource TableHeaderText}" TextAlignment="Right" />
+                            <TextBlock Grid.Column="4" Text="VALOR" Style="{StaticResource TableHeaderText}" TextAlignment="Right" />
+                            <TextBlock Grid.Column="5" Text="AÇÕES" Style="{StaticResource TableHeaderText}" TextAlignment="Right" MinWidth="94" />
                         </Grid>
 
                         <Border Style="{StaticResource Divider}" />
@@ -137,11 +252,11 @@
                                         <Grid Margin="18,10,18,10">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="80" />
-                                                <ColumnDefinition Width="94" />
-                                                <ColumnDefinition Width="94" />
-                                                <ColumnDefinition Width="60" />
-                                                <ColumnDefinition Width="32" />
+                                                <ColumnDefinition Width="72" />
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="56" />
+                                                <ColumnDefinition Width="100" />
+                                                <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
 
                                             <StackPanel>
@@ -163,12 +278,12 @@
                                                 <TextBlock Text="{Binding Name}"
                                                            Style="{StaticResource Caption}"
                                                            TextTrimming="CharacterEllipsis"
-                                                           MaxWidth="200"
+                                                           MaxWidth="180"
                                                            HorizontalAlignment="Left" />
                                             </StackPanel>
 
                                             <TextBlock Grid.Column="1"
-                                                       Text="{Binding Quantity}"
+                                                       Text="{Binding QuantityText}"
                                                        Style="{StaticResource Numeric}"
                                                        FontSize="11"
                                                        TextAlignment="Right"
@@ -176,42 +291,55 @@
                                                        Foreground="{StaticResource InkMutedBrush}" />
 
                                             <TextBlock Grid.Column="2"
-                                                       Text="{Binding Price, Converter={StaticResource Price}}"
+                                                       Text="{Binding PriceText}"
                                                        Style="{StaticResource Numeric}"
                                                        FontSize="11"
                                                        TextAlignment="Right"
                                                        VerticalAlignment="Center" />
 
-                                            <StackPanel Grid.Column="3" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding MarketValue, Converter={StaticResource Currency}}"
-                                                           Style="{StaticResource Numeric}"
-                                                           FontSize="11"
-                                                           TextAlignment="Right" />
-                                                <TextBlock Text="{Binding Profit, Converter={StaticResource SignedCurrency}}"
-                                                           FontFamily="{StaticResource NumericFont}"
-                                                           FontSize="10"
-                                                           TextAlignment="Right"
-                                                           Foreground="{Binding Profit, Converter={StaticResource ProfitBrush}}" />
-                                            </StackPanel>
-
-                                            <TextBlock Grid.Column="4"
-                                                       Text="{Binding ChangePercent, Converter={StaticResource Percent}}"
+                                            <TextBlock Grid.Column="3"
+                                                       Text="{Binding ChangePercentText}"
                                                        FontFamily="{StaticResource NumericFont}"
                                                        FontSize="11"
                                                        TextAlignment="Right"
                                                        VerticalAlignment="Center"
                                                        Foreground="{Binding ChangePercent, Converter={StaticResource ChangeBrush}}" />
 
-                                            <Button Grid.Column="5"
-                                                    Content="×"
-                                                    Style="{StaticResource GhostButton}"
-                                                    FontSize="15"
-                                                    Padding="0"
-                                                    Width="26"
-                                                    Height="26"
-                                                    ToolTip="Remover ativo"
-                                                    Command="{Binding DataContext.DeletePositionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                    CommandParameter="{Binding}" />
+                                            <StackPanel Grid.Column="4" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding MarketValueText}"
+                                                           Style="{StaticResource Numeric}"
+                                                           FontSize="11"
+                                                           TextAlignment="Right" />
+                                                <TextBlock Text="{Binding ProfitText}"
+                                                           FontFamily="{StaticResource NumericFont}"
+                                                           FontSize="10"
+                                                           TextAlignment="Right"
+                                                           Foreground="{Binding Profit, Converter={StaticResource ProfitBrush}}" />
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="5"
+                                                        Orientation="Horizontal"
+                                                        VerticalAlignment="Center"
+                                                        MinWidth="94"
+                                                        HorizontalAlignment="Right">
+                                                <Button Content="Editar"
+                                                        Style="{StaticResource GhostButton}"
+                                                        FontSize="11"
+                                                        Padding="7,4"
+                                                        ToolTip="Editar quantidade e preço médio"
+                                                        Command="{Binding DataContext.EditPositionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}" />
+
+                                                <Button Content="×"
+                                                        Style="{StaticResource GhostButton}"
+                                                        FontSize="15"
+                                                        Width="26"
+                                                        Height="26"
+                                                        Padding="0"
+                                                        ToolTip="Remover ativo"
+                                                        Command="{Binding DataContext.DeletePositionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}" />
+                                            </StackPanel>
                                         </Grid>
 
                                         <Border Style="{StaticResource Divider}" Margin="18,0" />
@@ -236,19 +364,18 @@
                                    TextWrapping="Wrap"
                                    Margin="0,3,0,14" />
 
-                        <StackPanel Visibility="{Binding FormMessage, Converter={StaticResource NullToVisible}}">
-                            <Border Background="{StaticResource SurfaceAltBrush}"
-                                    BorderBrush="{StaticResource LineStrongBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="8"
-                                    Padding="10,8"
-                                    Margin="0,0,0,12">
-                                <TextBlock Text="{Binding FormMessage}"
-                                           FontSize="12"
-                                           TextWrapping="Wrap"
-                                           Foreground="{StaticResource InkBrush}" />
-                            </Border>
-                        </StackPanel>
+                        <Border Background="{StaticResource SurfaceAltBrush}"
+                                BorderBrush="{StaticResource LineStrongBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="10,8"
+                                Margin="0,0,0,12"
+                                Visibility="{Binding FormMessage, Converter={StaticResource NullToVisible}}">
+                            <TextBlock Text="{Binding FormMessage}"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{StaticResource InkBrush}" />
+                        </Border>
 
                         <TextBlock Text="Código do ativo" Style="{StaticResource Label}" />
                         <TextBox x:Name="TickerBox"
