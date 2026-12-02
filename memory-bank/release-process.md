@@ -159,6 +159,31 @@ release must show the new `size` and `state: uploaded`, not just the asset name.
 - The repository is **public**, which is what allows unlimited GitHub Actions
   minutes for the 5-minute alert workflow.
 
+### Encoding when creating or editing a release through the API
+
+`Invoke-RestMethod -Body $jsonString` sends the string as **ISO-8859-1**, so any
+accented character becomes mojibake on the release page: `—` turns into `â€"`,
+`Configurações` into `ConfiguraÃ§Ãµes`. This actually happened to the `v1.4.0`
+title and had to be repaired with a `PATCH`.
+
+Always send **bytes**, and prove the result by codepoint:
+
+```powershell
+$payload = @{ name = $name; body = $body } | ConvertTo-Json -Depth 4
+$bytes   = [Text.Encoding]::UTF8.GetBytes($payload)
+Invoke-RestMethod -Method Patch -Uri $url -Headers $headers `
+  -ContentType 'application/json; charset=utf-8' -Body $bytes
+```
+
+Then reload the release and assert the codepoints — `0x2014` for the em dash,
+`0x00E7`/`0x00F5` for `ç`/`õ` — instead of trusting the console, which itself
+mangles the display. Mojibake shows up as `U+00E2` followed by `U+20AC`;
+their presence is the failure signal.
+
+Also read the source file with an explicit encoding
+(`[IO.File]::ReadAllText($p, [Text.Encoding]::UTF8)`); `Get-Content -Raw` guesses
+ANSI for a BOM-less UTF-8 file.
+
 ## Database
 
 Migrations are **not** part of the release automation. New schema goes into
