@@ -1,11 +1,12 @@
 # Active Context — Bolsa Monitor
 
 **Last updated:** 2026-12-02
-**State of the tree:** `main` at `34bb74e` (release commit `e23127b` + the panel
-subtitle fix), released as **`v1.4.0`** — tag pushed, web deployed to
-production (`Ready in 33s`, aliased to `bolsa-monitor.vercel.app`), GitHub
-Release published with `BolsaMonitor-win-x64-1.4.0.zip` (78.89 MB,
-`state=uploaded`). Working tree clean.
+**State of the tree:** `main` at `1466bea` — `34bb74e` (release commit
+`e23127b` + the panel subtitle fix) plus the documentation sweep. Released as
+**`v1.4.0`** — tag at `34bb74e`, web deployed to production (`Ready in 33s`,
+aliased to `bolsa-monitor.vercel.app`), GitHub Release published with
+`BolsaMonitor-win-x64-1.4.0.zip` (78.89 MB, `state=uploaded`). Working tree
+clean.
 
 ## Current focus
 
@@ -33,6 +34,14 @@ derived from reading the code, not a decision already taken.
    transient state, not a permissions problem.
 5. Release asset replaced through the REST API (`repack.ps1`: publish → zip →
    delete assets → upload). Confirmed afterwards by `check-release.ps1`.
+6. **After the release, documentation was corrected** (commit `1466bea`): the
+   whole `memory-bank/` plus `README.md`, `desktop/README.md` and
+   `desktop/LEIA-ME.txt` caught up with 1.4.0 (proventos, Configurações,
+   `/api/app/dividends`, 115 tests). `LEIA-ME.txt` ships inside the `.zip`, so
+   the asset was rebuilt from the **same binaries** with the updated text and
+   re-uploaded (same 78.89 MB, `state=uploaded`; the tag still points at
+   `34bb74e` because no code changed). Verified inside the zip afterwards:
+   `LEIA-ME.txt` 2859 bytes, zero `.pdb`, `BolsaMonitor.exe` present.
 
 ### How 1.3.3 went out (so the next release can copy it)
 
@@ -242,7 +251,7 @@ at the local server: session restored through `auth/refresh`, **Sair** returned 
 the login, a wrong credential showed the server's message, closing the login
 exited the app. Audit of the build output: no project ref and no anon key.
 
-## Verification status (run 2026-12-02, on `34bb74e`)
+## Verification status (2026-12-02, on `34bb74e`; re-run on `1466bea`)
 
 | Gate | Result |
 | --- | --- |
@@ -252,6 +261,7 @@ exited the app. Audit of the build output: no project ref and no anon key.
 | `dotnet test desktop/src/BolsaMonitor.Core.Tests` | 115 passed, 0 failed, 0 skipped |
 | `GET /api/app/dividends?ticker=PETR4` in production | **401** — route exists, auth enforced |
 | `POST /api/alerts/check` with the production `CRON_SECRET` | **200** `{"ok":true,"alertsChecked":0,...}` — the service-role key in Vercel works |
+| Release asset after the docs refresh | 78.89 MB, `state=uploaded`; inside the zip `LEIA-ME.txt` 2859 bytes, 0 `.pdb`, `BolsaMonitor.exe` present |
 
 **Supabase schema audit (2026-12-02).** All five tables — `profiles`,
 `portfolio`, `price_alerts`, `alert_events`, `favorites` — answer PostgREST, so
@@ -260,6 +270,16 @@ exited the app. Audit of the build output: no project ref and no anon key.
 occurrences are the `DISPLAY_CURRENCY_COOKIE` constant (a cookie, not a column),
 so **no migration is pending**. The `supabase` npm packages are already the latest
 resolvable (`@supabase/ssr` 0.12.7, `@supabase/supabase-js` 2.119.2).
+
+**Grants checked against the migrations** (same day, using the anon key): every
+`select` on the five tables comes back `42501 "permission denied"`. That is the
+**designed** state, not a missing grant — both files grant only to
+`authenticated` and `service_role` (`0001_init.sql` lines 266-271,
+`0002_favorites.sql` lines 55-56). Anon cannot read any user table, and the app
+never asks it to: `/api/app/*` forwards the user's own token and the cron uses
+`service_role`. Column-by-column checking therefore needs a real user token; the
+published 1.4.0 walkthrough against production already exercises `portfolio`,
+`favorites`, `price_alerts` and `alert_events` end to end.
 
 ## Next candidate work (not started)
 

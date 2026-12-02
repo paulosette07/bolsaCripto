@@ -117,7 +117,10 @@ Candidate (optional) work, in rough value order:
 - **Desktop**: 1.4.0 published — head `34bb74e`, tag `v1.4.0`, GitHub Release
   `v1.4.0` with `BolsaMonitor-win-x64-1.4.0.zip` (**78.89 MB**,
   `state=uploaded`). The asset was replaced after the tag was force-moved, so tag
-  and binary match.
+  and binary match, and again after the documentation sweep of 2026-12-02
+  (`1466bea`) rebuilt it with the corrected `LEIA-ME.txt` from the same binaries.
+- **Tests**: 115, counted from the source — 88 `[Fact]` + 27 `[InlineData]` —
+  all green on `1466bea`.
 - **Order respected**: the deploy went out before the release asset, as
   `release-process.md` requires. Note that Vercel is **not** wired to the GitHub
   repo — a push does not deploy; production is published by hand with
