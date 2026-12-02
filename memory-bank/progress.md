@@ -25,6 +25,7 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | Cron endpoint protected by `CRON_SECRET` | ✅ | `app/api/alerts/check/route.ts` |
 | Vercel cron (`0 13 * * *`) + GitHub Actions workflow | ✅ | `vercel.json`, `.github/workflows/alerts-cron.yml` |
 | Desktop API `/api/app/*` with bearer auth | ✅ | `app/api/app/{quotes,history,search,macro,news,alerts/check}` + `auth/{sign-in,refresh,sign-out}` + `portfolio`, `favorites`, `alerts`, `alerts/events` |
+| Proventos route for the desktop (1.4.0) | ✅ | `app/api/app/dividends/route.ts` — `price` optional so the yield is `null` rather than invented; answers 401 in production |
 | Migrations `0001_init.sql`, `0002_favorites.sql` | ✅ (applied manually) | `supabase/migrations/` |
 
 ## Desktop (`desktop/`)
@@ -46,23 +47,24 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | FX bar on every screen, including login | ✅ | `Views/RateTickerBar.xaml`, `ViewModels/RateTickerViewModel.cs` |
 | Dark theme with custom ComboBox/ScrollBar templates | ✅ | `Resources/Theme.xaml` |
 | `LEIA-ME.txt` shipped inside the package | ✅ | csproj `<None Include="..\..\LEIA-ME.txt" Link="LEIA-ME.txt">` |
-| Published release `BolsaMonitor-win-x64-1.3.3.zip` | ✅ | GitHub Releases, tag `v1.3.3` |
+| Proventos card, Settings screen, portfolio split by group (1.4.0) | ✅ | `Core/Market/DividendCalculator.cs`, `Core/Preferences/*`, `Views/SettingsView.xaml`, `Core/Portfolio/PortfolioCalculator.cs` |
+| Currency preference per account, `%APPDATA%\BolsaMonitor\preferences.json` | ✅ | `Core/Preferences/PreferencesStore.cs` (corrupted file treated as "no preference") |
+| Published release `BolsaMonitor-win-x64-1.4.0.zip` | ✅ | GitHub Releases, tag `v1.4.0` — 78.89 MB, `state=uploaded`, replaced after the tag was force-moved to `34bb74e` |
 
 ## Tests
 
-**Verified on 2026-11-29** (fresh runs, not copied from the release notes). All
-four gates pass on `8b110b5`:
+**Verified on 2026-12-02** on `34bb74e`:
 
 | Gate | Command | Result |
 | --- | --- | --- |
-| Web types | `cd web; npx tsc --noEmit` | **exit 0, no output** |
-| Web lint | `cd web; npm run lint` | **exit 0, no output** |
-| Web build | `cd web; npm run build` | **exit 0** — 19 pages generated, all routes present |
-| Desktop tests | `dotnet test desktop/src/BolsaMonitor.Core.Tests` | **102 passed, 0 failed, 0 skipped** |
+| Web types | `cd web; npx tsc --noEmit` | **exit 0** |
+| Web lint | `cd web; npm run lint` | **exit 0** |
+| Web build | `cd web; npm run build` | **exit 0** — all routes present, `/api/app/dividends` in the map |
+| Desktop tests | `dotnet test desktop/src/BolsaMonitor.Core.Tests` | **115 passed, 0 failed, 0 skipped** |
 
 | Suite | Count | State |
 | --- | --- | --- |
-| `BolsaMonitor.Core.Tests` (xUnit) | **102** | ✅ 102/102 on 2026-11-30 |
+| `BolsaMonitor.Core.Tests` (xUnit) | **115** | ✅ 115/115 on 2026-12-02 |
 | Formatting (`FormattingTests`) | included | ✅ |
 | Portfolio math (`PortfolioCalculatorTests`) | included | ✅ |
 | Alert rules (`AlertEvaluatorTests`) | included | ✅ |
@@ -77,6 +79,7 @@ a renamed JSON field would break production with a green build.
 
 | Tag | Headline |
 | --- | --- |
+| `v1.4.0` | Desktop parity: dividend card, Settings screen, portfolio split by currency group, active-alerts list, position editing; web gains `GET /api/app/dividends` (78.9 MB) |
 | `v1.3.3` | No Supabase key in the package: login, session, portfolio, favorites and alerts behind `/api/app/*`; PDBs stripped (79 MB) |
 | `v1.3.2` | Fixes the hosted-mode DI crash (`IAlertRunner`), ships `LEIA-ME.txt`, secret audit, verified by running the `.exe` |
 | `v1.3.0` | Desktop hosted mode: `/api/app/*`, FX bar on every screen, contract tests, no secrets in the package |
@@ -103,18 +106,18 @@ Candidate (optional) work, in rough value order:
 
 ## Current status
 
-- **Web**: deployed. `https://bolsa-monitor.vercel.app` runs the 1.3.3 build —
-  `vercel --prod` on 2026-12-01, aliased to the production domain. Live checks
-  after the deploy: `POST /api/app/auth/sign-in` answers **401** with
-  `E-mail ou senha incorretos.` (it reached GoTrue and translated, so the 404 is
-  gone), `refresh` 401, `sign-out` 200, and `portfolio` / `favorites` / `alerts` /
-  `alerts/events` 401 with `Não autenticado. Envie Authorization: Bearer
-  <access_token>.`. `/api/fx` answers 200 with a real rate.
-- **Desktop**: 1.3.3 published — commit `4f6b3fc`, tag `v1.3.3`, GitHub Release
-  `v1.3.3` with `BolsaMonitor-win-x64-1.3.3.zip` (**78.9 MB**, 528 files, zero
-  PDBs, no secrets). The asset downloads anonymously: HTTP 200, full size. The
-  extracted `.exe` was verified end-to-end on 2026-12-01 (login → reopen logged in
-  → Sair → login, process alive throughout).
+- **Web**: deployed. `https://bolsa-monitor.vercel.app` runs the 1.4.0 build —
+  `vercel --prod --yes` on 2026-12-02 (`Build Completed in /vercel/output [19s]`,
+  `Ready in 33s`), aliased to the production domain. Live checks after the deploy:
+  `GET /api/app/dividends?ticker=PETR4` answers **401**
+  `Não autenticado. Envie Authorization: Bearer <access_token>.` (route exists),
+  `portfolio` 401, `/api/fx` 200 with `rate:5.568, source:bcb`, and
+  `POST /api/app/auth/sign-in` with a bogus password answers **401**
+  `E-mail ou senha incorretos.` — proving the server still reaches GoTrue.
+- **Desktop**: 1.4.0 published — head `34bb74e`, tag `v1.4.0`, GitHub Release
+  `v1.4.0` with `BolsaMonitor-win-x64-1.4.0.zip` (**78.89 MB**,
+  `state=uploaded`). The asset was replaced after the tag was force-moved, so tag
+  and binary match.
 - **Order respected**: the deploy went out before the release asset, as
   `release-process.md` requires. Note that Vercel is **not** wired to the GitHub
   repo — a push does not deploy; production is published by hand with

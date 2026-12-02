@@ -25,8 +25,8 @@ e nada mais).
 --------------------------
 Nenhuma chave: nem token da Brapi, nem chave da CoinGecko, nem credencial de
 e-mail (Resend/SMTP), nem o endereco e a chave do Supabase. Cotacoes,
-indicadores e noticias vem do servidor do Bolsa Monitor; o login, a carteira,
-os favoritos, os alertas e o envio de e-mail tambem passam por ele.
+indicadores, noticias e proventos vem do servidor do Bolsa Monitor; o login, a
+carteira, os favoritos, os alertas e o envio de e-mail tambem passam por ele.
 
 Quem fala com o banco e o servidor. O app se identifica com o token da SUA
 sessao, que e seu e expira sozinho.
@@ -36,6 +36,9 @@ sessao, que e seu e expira sozinho.
   - os tokens da sua sessao (acesso e renovacao), para nao pedir senha a cada
     abertura. Ficam cifrados pelo Windows (DPAPI) e so o seu usuario da maquina
     consegue ler;
+  - sua preferencia de moeda das criptomoedas (Real ou Dolar), em
+    %APPDATA%\BolsaMonitor\preferences.json, uma entrada por e-mail. E escolha
+    do aplicativo, nao da conta: trocar de PC nao muda a do outro;
   - nada mais. Carteira, favoritos e alertas ficam na sua conta, no banco.
 
 Ao clicar em "Sair" a sessao gravada e apagada.

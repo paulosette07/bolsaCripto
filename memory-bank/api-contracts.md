@@ -70,6 +70,36 @@ capped at 20, non-numeric falls back to the default.
 Response `200`: `{ items: NewsItem[] }`. Provider failure ⇒ `{ items: [] }`.
 Invalid `scope` ⇒ `400`.
 
+### `GET /api/app/dividends?ticker=&price=`
+
+`ticker` required (trimmed, upper-cased) · `price` optional, the **BRL** price the
+client already holds. Added in 1.4.0 for the same reason `/api/app/quotes`
+exists: the packaged Windows app never talks to Yahoo, so `chart?events=div` is
+fetched by the server.
+
+Response `200` — `DividendMetrics` from `web/lib/market/fundamentals.ts`:
+```json
+{ "ticker": "PETR4", "trailingTwelveMonths": 5.42, "dividendYield": 14.1,
+  "paymentsLastYear": 4, "frequency": "quarterly", "averagePayment": 1.355,
+  "lastPayment": { "date": "2026-08-21", "amount": 1.42 },
+  "estimatedNextPayment": "2026-11-19",
+  "history": [{ "date": "2026-08-21", "amount": 1.42 }],
+  "hasDividends": true }
+```
+
+- `dividendYield` is computed over `price`; **without `price` it comes back
+  `null`** — the server never invents a price to fill it. `averagePayment` is
+  `null` when there were no payments in the window.
+- `frequency ∈ {monthly, quarterly, semiannual, annual, irregular, none}` and is
+  *inferred* from the gaps between payments (the provider only sends dates and
+  amounts). `estimatedNextPayment` is the last payment plus the average gap.
+- `history` is newest-first; everything is in BRL even when the quote is in USD.
+
+Errors: `401` unauthenticated · `400 { error: 'Informe ?ticker=PETR4.' }` ·
+`502 { error: 'Não foi possível carregar os proventos deste ativo agora.' }`.
+The desktop side (`ApiDividendService`) turns any failure into `null`
+and leaves the quote card standing — the dividend sheet is accessory.
+
 ### `POST /api/app/alerts/check`
 
 No body. `maxDuration = 60`.
@@ -190,6 +220,12 @@ Response `200`:
 `source ∈ {bcb, yahoo, none}`. When both sources fail: **still `200` with
 `rate: null`** — the client shows "—" rather than treating it as an error.
 
+The desktop **Settings** screen reads this route to show the day's rate with its
+source and reference date; the Real/Dólar choice itself is a client preference
+(`PreferencesStore` → `%APPDATA%\BolsaMonitor\preferences.json`, one entry per
+e-mail) and only reaches the server as the `currency` query/body field of
+`/api/app/quotes` and `/api/app/history`.
+
 ## Alert engine semantics (`web/lib/alerts/run.ts`)
 
 `AlertRunSummary = { alertsChecked, conditionsMet, emailsSent, emailsFailed,
@@ -213,11 +249,13 @@ the desktop run in the same minute.
 ## Contract tests
 
 `desktop/src/BolsaMonitor.Core.Tests/` pins the JSON shape of `/api/app/*`:
-`ApiJsonTests` (18 cases — quotes, history, search, macro, news, FX, alert
-summary, `POST /api/app/quotes` body), `AccountJsonTests` (session payload and
-the sign-in/refresh bodies) and `RowsJsonTests` (portfolio, favorites, alerts and
-their request bodies). 102 tests in total.
+`ApiJsonTests` (quotes, history, search, macro, news, FX, alert summary, dividend
+metrics, `POST /api/app/quotes` body), `AccountJsonTests` (session payload and
+the sign-in/refresh bodies), `RowsJsonTests` (portfolio, favorites, alerts and
+their request bodies) and `DividendCalculatorTests` (cadence inference, yield
+over price, projection, empty history). **115 tests in total.**
 
-**Any change to a field name in `web/app/api/app/*` or
-`web/lib/market/fx-snapshot.ts` must be mirrored here**, or the published desktop
-breaks in production with a green build.
+**Any change to a field name in `web/app/api/app/*`, in
+`web/lib/market/fundamentals.ts` or in `web/lib/market/fx-snapshot.ts` must be
+mirrored here**, or the published desktop breaks in production with a green
+build.

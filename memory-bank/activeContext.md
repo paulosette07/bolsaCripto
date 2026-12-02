@@ -1,20 +1,38 @@
 # Active Context — Bolsa Monitor
 
-**Last updated:** 2026-12-01
-**State of the tree:** `main` at `332a6dd` (release commit `4f6b3fc`), released
-as **`v1.3.3`** — tag pushed,
-web deployed to production, GitHub Release published with
-`BolsaMonitor-win-x64-1.3.3.zip`. Working tree clean.
+**Last updated:** 2026-12-02
+**State of the tree:** `main` at `34bb74e` (release commit `e23127b` + the panel
+subtitle fix), released as **`v1.4.0`** — tag pushed, web deployed to
+production (`Ready in 33s`, aliased to `bolsa-monitor.vercel.app`), GitHub
+Release published with `BolsaMonitor-win-x64-1.4.0.zip` (78.89 MB,
+`state=uploaded`). Working tree clean.
 
 ## Current focus
 
-Nothing is in flight. **1.3.3 is shipped on both clients**: the window-swap fix
-and the change that removed the Supabase key from the desktop package (web: 12
-new `/api/app/*` routes; desktop: session and repository refactor) are committed,
-deployed and downloadable.
+Nothing is in flight. **1.4.0 is shipped on both clients**: the desktop caught
+up with the web — dividend card, Settings screen, portfolio split by currency
+group, active-alerts list, position editing — and the web grew the one route the
+new screen needs, `GET /api/app/dividends`.
 
 Next step is whatever the user asks for; the backlog below is candidate work
 derived from reading the code, not a decision already taken.
+
+### How 1.4.0 went out (so the next release can copy it)
+
+1. Gates green: `tsc --noEmit`, `eslint .`, `next build`,
+   `dotnet test` (115/115).
+2. Zip audited before publishing: 78.9 MB, zero `.pdb`, no `appsettings.json`,
+   no secrets.
+3. Commit + push `main`, then `git tag -a v1.4.0` and push of the tag. The tag
+   was later **force-moved** from `2993627` to `34bb74e` because the compiled
+   binary changed (panel subtitle); the release asset was republished from the
+   new commit so tag and `.zip` match.
+4. **Web deployed by hand:** `cd web; vercel --prod --yes` (Vercel is not wired
+   to the repo, so a push does not deploy). The CLI session *is* valid —
+   `vercel whoami` returns `paulosette07`; the earlier `Not authorized` was a
+   transient state, not a permissions problem.
+5. Release asset replaced through the REST API (`repack.ps1`: publish → zip →
+   delete assets → upload). Confirmed afterwards by `check-release.ps1`.
 
 ### How 1.3.3 went out (so the next release can copy it)
 
@@ -129,8 +147,8 @@ window appears, closing it exits the process.
    consistency.
 2. Does the GitHub Actions workflow still need to exist alongside the Vercel
    cron, or is it redundancy kept on purpose (`web/.github/workflows/alerts-cron.yml`)?
-3. Test count is documented as **102** in `README.md`, `desktop/README.md`,
-   `RELEASE_NOTES.md` and the `memory-bank` docs. Re-run `dotnet test` and update
+3. Test count is documented as **115** in `RELEASE_NOTES.md` and the
+   `memory-bank` docs (it was 102 up to 1.3.3). Re-run `dotnet test` and update
    every occurrence whenever a test is added.
 
 ## Known issues / debt
@@ -141,6 +159,54 @@ window appears, closing it exits the process.
 | `/configuracoes` absent from `PROTECTED_ROUTES` | Minor inconsistency | Layout still enforces auth; only the first barrier differs |
 | README documents `/api/macro` and `/api/news` as authenticated; `/api/fx` is public by design | — | Keep `/api/fx` public: the desktop FX bar needs it before login |
 | `AssemblyVersion` stays `1.0.0.0` while `Version`/`FileVersion` move | Fine for now | WPF does not need assembly version bumps; only change if something binds to it |
+| `SUPABASE_SERVICE_ROLE_KEY` in `web/.env.local` is **invalid** | Local only | Verified 2026-12-02: the value there is 41 chars (a real `sb_secret_` key is longer) and PostgREST *and* `/auth/v1/admin/users` answer **401** with an empty body, for `apikey`, `Authorization: Bearer`, and both together. Production is unaffected — `POST /api/alerts/check` returned `{"ok":true,...}` using the key in Vercel. Re-paste the secret from Supabase → Project Settings → API keys before running anything that needs the admin client locally |
+
+## 1.4.0 — the desktop catches up with the web (released 2026-12-02)
+
+Four screens' worth of parity plus one new route. Content is documented in
+`RELEASE_NOTES.md`; what matters for the codebase is below.
+
+**Web — one new route.** `GET /api/app/dividends?ticker=PETR4&price=38.42`
+(`web/app/api/app/dividends/route.ts`). `price` is optional on purpose: without it
+the yield comes back `null` instead of an invented number. Authentication is
+`getUserFromBearer` + `unauthorizedResponse()`, the same shape as every other
+`/api/app/*` handler. In production it answers **401**, not 404 — verified
+2026-12-02 against `bolsa-monitor.vercel.app`.
+
+**Desktop — new pieces.**
+
+| Piece | Where |
+| --- | --- |
+| `DividendCalculator` (port of `web/lib/market/fundamentals.ts`) | `Core/Market/DividendCalculator.cs` |
+| `IDividendService` seam, so dividends never break the quote | `Core/Market/IDividendService.cs` |
+| Hosted implementation over the new route | `Core/Api/ApiDividendService.cs` |
+| Direct implementation (Yahoo `chart?events=div`) | `Core/Market/YahooDividendClient.cs` |
+| Demo catalogue | `Desktop/Demo/DemoDividends.cs` |
+| Currency preference, **per account** (by e-mail) | `Core/Preferences/DisplayCurrencyPreference.cs`, `PreferencesStore.cs` |
+| Settings screen | `ViewModels/SettingsViewModel.cs`, `Views/SettingsView.xaml` |
+| Portfolio split into `Stocks` (BRL) and `Crypto` (chosen currency) | `Core/Portfolio/PortfolioCalculator.cs` |
+
+**Decisions recorded here because they are easy to undo by accident:**
+
+- `IDividendService` is **separate** from `IMarketService`. A failing dividend
+  fetch must not take the quote down with it; the card shows empty, the price
+  stays.
+- The preference file lives at `%APPDATA%\BolsaMonitor\preferences.json`, keyed by
+  e-mail, mirroring the `bm-display-currency` cookie on the web. A corrupted file
+  is swallowed and treated as "no preference" — covered by a test.
+- `PortfolioCalculator` returns **groups**, plus `marketValueBrl` used only by the
+  allocation bar. Costs and results are only summed when both groups are in the
+  same currency.
+- `DashboardViewModel.Subtitle` reads the **generated** `PositionsCount` /
+  `MissingQuotesCount` properties (commit `34bb74e`). Using the backing fields
+  raised `MVVMTK0034`; that is why the tag was later force-moved to that commit.
+
+**Verified:** `dotnet test` 115/115 (13 new), clean `tsc`/`eslint`/`next build`
+with `/api/app/dividends` in the map, and the executable walked screen by screen in
+`--demo` by UI Automation (Painel with the four cards + active alerts, Mercado with
+the dividend card — yield 19,26%, R$ 7,40 paid, quarterly, average R$ 1,85 —,
+Carteira with four cards + allocation bar + edit panel, Configurações with the
+currency cards and the FX rate).
 
 ## 1.3.3 — zero keys in the package (released 2026-12-01)
 
@@ -176,16 +242,24 @@ at the local server: session restored through `auth/refresh`, **Sair** returned 
 the login, a wrong credential showed the server's message, closing the login
 exited the app. Audit of the build output: no project ref and no anon key.
 
-## Verification status (run 2026-11-29)
-
-All four gates pass on the current tree (`8b110b5`):
+## Verification status (run 2026-12-02, on `34bb74e`)
 
 | Gate | Result |
 | --- | --- |
 | `cd web; npx tsc --noEmit` | exit 0 |
 | `cd web; npm run lint` | exit 0 |
-| `cd web; npm run build` | exit 0 — 19 pages generated, all routes present |
-| `dotnet test desktop/src/BolsaMonitor.Core.Tests` | 102 passed, 0 failed, 0 skipped |
+| `cd web; npm run build` | exit 0 — all routes present, `/api/app/dividends` included |
+| `dotnet test desktop/src/BolsaMonitor.Core.Tests` | 115 passed, 0 failed, 0 skipped |
+| `GET /api/app/dividends?ticker=PETR4` in production | **401** — route exists, auth enforced |
+| `POST /api/alerts/check` with the production `CRON_SECRET` | **200** `{"ok":true,"alertsChecked":0,...}` — the service-role key in Vercel works |
+
+**Supabase schema audit (2026-12-02).** All five tables — `profiles`,
+`portfolio`, `price_alerts`, `alert_events`, `favorites` — answer PostgREST, so
+`0001_init.sql` and `0002_favorites.sql` are both applied. Every `.from(...)` in
+`web/` targets one of those five tables, and the only `display_currency`
+occurrences are the `DISPLAY_CURRENCY_COOKIE` constant (a cookie, not a column),
+so **no migration is pending**. The `supabase` npm packages are already the latest
+resolvable (`@supabase/ssr` 0.12.7, `@supabase/supabase-js` 2.119.2).
 
 ## Next candidate work (not started)
 

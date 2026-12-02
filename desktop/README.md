@@ -1,7 +1,8 @@
 # Bolsa Monitor — app desktop (WPF)
 
 Cliente Windows do Bolsa Monitor: acompanha cotações da B3 e criptomoedas em reais,
-controla a carteira em quantidade exata de cotas e dispara alertas de preço por e-mail.
+controla a carteira em quantidade exata de cotas, mostra proventos e dispara alertas de preço
+por e-mail.
 Usa a **mesma conta** do app web (servidor e banco), então carteira, favoritos e alertas
 são compartilhados entre as duas interfaces.
 
@@ -34,10 +35,10 @@ O app tem três montagens, escolhidas em `App.xaml.cs` e em nenhum outro lugar:
 No modo hospedado a release **não carrega chave nenhuma** — nem Brapi, nem CoinGecko, nem
 Resend/SMTP, nem a URL e a chave do Supabase. O executável conhece apenas `ApiBaseUrl`.
 
-Quem fala com o Supabase é o servidor: login, renovação de sessão, carteira, favoritos e
-alertas passam por `/api/app/*`, autenticados com o token do próprio usuário. O que o app
-grava em disco é apenas esse par de tokens (access + refresh), cifrado com DPAPI no perfil
-do Windows — é dado do usuário, não credencial do serviço.
+Quem fala com o Supabase é o servidor: login, renovação de sessão, carteira, favoritos,
+alertas e proventos passam por `/api/app/*`, autenticados com o token do próprio usuário. O
+que o app grava em disco é apenas esse par de tokens (access + refresh), cifrado com DPAPI no
+perfil do Windows — é dado do usuário, não credencial do serviço.
 
 Precedência de configuração, do mais fraco ao mais forte: `appsettings.defaults.json` →
 `appsettings.json` → variáveis de ambiente `BOLSAMONITOR_*`.
@@ -55,13 +56,14 @@ mantém o último número em vez de sumir.
 dotnet run --project desktop/src/BolsaMonitor.Desktop -- --demo
 ```
 
-O modo demo troca as três dependências externas por implementações em memória
+O modo demo troca as dependências externas por implementações em memória
 (`desktop/src/BolsaMonitor.Desktop/Demo/`):
 
 - catálogo fixo de nove ativos (PETR4, VALE3, ITUB4, BBDC4, HGLG11, MXRF11, BTC, ETH, SOL)
   com histórico gerado por random walk semeado — os gráficos são reais, só não são cotações vivas;
 - carteira de exemplo com cinco posições;
-- três alertas e três eventos de disparo no histórico.
+- três alertas e três eventos de disparo no histórico;
+- ficha de proventos sintética por ativo (`DemoDividends`), com datas recuadas a partir de hoje.
 
 Serve para revisar layout e fluxo completo sem configurar nada.
 
@@ -97,6 +99,41 @@ app funciona normalmente e mostra um aviso na tela de Alertas — você continua
 alertas seriam disparados. No modo hospedado nada disso é necessário: a autenticação e o
 envio são do servidor e esse aviso nem aparece.
 
+## Configurações (tela)
+
+A tela **Configurações** (1.4.0) concentra duas coisas:
+
+- **Moeda das criptomoedas** — `Real` ou `Dólar`. A escolha vale imediatamente no Mercado, no
+  Painel e na Carteira, porque `DisplayCurrencyPreference` é um serviço único e publica um
+  evento `Changed` de que as telas dependem. Ações e FIIs **nunca** mudam de moeda: a B3
+  negocia em reais e converter o preço inventaria um número.
+- **Câmbio do dia** — valor de `GET /api/fx` com a fonte (`bcb`, `yahoo` ou `none`) e a data
+  de referência, para o usuário saber sobre qual cotação a conversão foi feita.
+
+A preferência é **do cliente, não da conta no servidor**: fica em
+`%APPDATA%\BolsaMonitor\preferences.json`, com uma entrada por e-mail (o modo `--demo` usa a
+chave `local`). Na web o equivalente é o cookie `bm-display-currency`. Trocar de PC não muda a
+escolha do outro, exatamente como acontece entre navegadores.
+
+O arquivo é lido de forma tolerante: corrompido ou ilegível, é ignorado e a próxima gravação
+o recria — preferência perdida não pode impedir o app de abrir.
+
+## Proventos
+
+A ficha de proventos abre junto com a cotação no Mercado: **yield de 12 meses**, **total pago
+no período**, **cadência inferida** (mensal, trimestral, semestral, anual ou irregular), **média
+por pagamento**, **últimos proventos** e **estimativa do próximo**.
+
+Quem calcula é o servidor. `ApiDividendService` chama
+`GET /api/app/dividends?ticker=PETR4&price=38.42` e o `price` em reais vai na query porque o
+yield é calculado sobre ele — sem preço a rota devolve `dividendYield: null` em vez de
+inventar um número. No modo **direto** o app usa `YahooDividendClient`
+(`chart?events=div`, sem chave) e `DividendCalculator` faz a mesma conta localmente.
+
+A regra herdada do web: **provento nunca derruba a cotação**. Qualquer falha na ficha
+(rota fora, ativo sem proventos, rede) vira `null` e o card do ativo continua com preço e
+gráfico. Tudo é sempre em reais, inclusive na cripto.
+
 ## Alertas
 
 A checagem roda em mais de um lugar, de propósito:
@@ -122,10 +159,11 @@ rodam no mesmo minuto.
 dotnet test desktop/src/BolsaMonitor.Core.Tests
 ```
 
-102 testes: matemática da carteira, avaliação de alertas, formatação pt-BR, parsing de RSS e
-o **contrato JSON** de `/api/app/*` — `ApiJsonTests` (mercado), `AccountJsonTests` (sessão) e
-`RowsJsonTests` (carteira, favoritos, alertas). São testes puros: nenhum toca rede, banco ou
-disco.
+115 testes: matemática da carteira, avaliação de alertas, proventos
+(`DividendCalculatorTests` — cadência, yield sobre o preço, projeção e histórico vazio),
+formatação pt-BR, parsing de RSS e o **contrato JSON** de `/api/app/*` — `ApiJsonTests`
+(mercado e ficha de proventos), `AccountJsonTests` (sessão) e `RowsJsonTests` (carteira,
+favoritos, alertas). São testes puros: nenhum toca rede, banco ou disco.
 
 O bloco de contrato existe porque o desktop hospedado não vê o código da web: se um campo
 mudar de nome no servidor, o app quebraria em produção sem build vermelho. Cada teste fixa
@@ -143,19 +181,20 @@ desktop/
     │   ├── Data/                   # ISessionService + repositórios (Supabase no modo direto, API no hospedado)
     │   ├── Email/                  # Resend, SMTP e o HTML do e-mail
     │   ├── Formatting/             # BrlFormat — moeda, percentual, datas em pt-BR
-    │   ├── Market/                 # Brapi, CoinGecko e o serviço que unifica os dois
-    │   ├── Models/                 # records de mercado e do banco
+    │   ├── Market/                 # Brapi, CoinGecko, Yahoo (proventos) e o serviço que unifica tudo
+    │   ├── Models/                 # records de mercado, proventos e do banco
     │   ├── Options/                # AppOptions
     │   ├── Persistence/            # SessionStore (sessão do Supabase em disco)
-    │   └── Portfolio/              # PortfolioCalculator — toda a matemática da carteira
+    │   ├── Portfolio/              # PortfolioCalculator — toda a matemática da carteira
+    │   └── Preferences/            # DisplayCurrencyPreference + PreferencesStore
     ├── BolsaMonitor.Desktop/       # WPF
     │   ├── Charts/                 # PriceChartFactory (LiveCharts)
     │   ├── Converters/             # conversores de binding
-    │   ├── Demo/                   # implementações em memória do modo --demo
+    │   ├── Demo/                   # implementações em memória do modo --demo (inclui DemoDividends)
     │   ├── Interop/                # DarkTitleBar (DWM)
     │   ├── Resources/Theme.xaml    # paleta e estilos compartilhados
     │   ├── ViewModels/             # MVVM com CommunityToolkit.Mvvm
-    │   └── Views/                  # XAML
+    │   └── Views/                  # XAML (Painel, Mercado, Carteira, Alertas, Configurações)
     └── BolsaMonitor.Core.Tests/    # xUnit
 ```
 
@@ -167,9 +206,15 @@ O desktop não é uma reimplementação livre — ele segue o web, que é a refe
 
 - **Carteira**: `PortfolioCalculator` reproduz `web/lib/portfolio.ts`, inclusive a variação
   do dia, que usa `preço / (1 + percentual/100)` para recuperar o fechamento anterior.
-  Usar `preço * (1 - percentual/100)` superestimaria a alta.
+  Usar `preço * (1 - percentual/100)` superestimaria a alta. Os dois resumos (ações em reais,
+  cripto na moeda escolhida) seguem a mesma separação de `summarizePositions`.
+- **Proventos**: `DividendCalculator` reproduz `computeDividendMetrics` de
+  `web/lib/market/fundamentals.ts`, com os mesmos cortes de cadência e a mesma regra de
+  yield nulo sem preço.
 - **Alertas**: mesmas colunas (`condition`, `target_price`, `last_notified_at`,
   `cooldown_minutes`, `provider`) e as mesmas regras de `web/lib/alerts/run.ts`.
+- **Moeda**: `DisplayCurrencyExtensions.ForAsset` só deixa a preferência valer para cripto,
+  igual a `displayCurrencyFor` de `web/lib/money.ts`.
 - **Cotações**: mesmas fontes e o mesmo formato de chave (`Stock:PETR4`, `Crypto:BTC`),
   então as duas interfaces leem o mesmo cache e concordam nos números.
 

@@ -31,7 +31,7 @@ Scripts (`web/package.json`): `dev`, `build`, `start`, `lint` (`eslint .`),
 | E-mail | `MailKit 4.18.2` (SMTP); Resend over `HttpClient` |
 | Session crypto | `System.Security.Cryptography.ProtectedData 8.0.0` (DPAPI) |
 | Tests | `xunit 2.5.3`, `Microsoft.NET.Test.Sdk 17.8.0`, `coverlet.collector 6.0.0` |
-| Assembly | `BolsaMonitor.exe`, `Version 1.3.3`, `FileVersion 1.3.3.0`, `AssemblyVersion 1.0.0.0` |
+| Assembly | `BolsaMonitor.exe`, `Version 1.4.0`, `FileVersion 1.4.0.0`, `AssemblyVersion 1.0.0.0` |
 
 The solution is `desktop/BolsaMonitor.slnx` (new XML format) — commands must use
 `.slnx`, not `.sln`.
@@ -46,7 +46,7 @@ The solution is `desktop/BolsaMonitor.slnx` (new XML format) — commands must u
 | Ibovespa | Yahoo `^BVSP` | Also `GC=F` as gold reserve |
 | USD/BRL | BCB SGS **10813** (dólar comercial, venda); Yahoo `BRL=X` fallback | 240 s cache; two points fetched to compute day change |
 | Selic / IPCA | BCB SGS (`api.bcb.gov.br/dados/serie/bcdata.sgs`) | No key |
-| Dividends | Yahoo `chart?events=div` | Yield 12m, total paid, cadence, income projection |
+| Dividends | Yahoo `chart?events=div` — web `/api/app/dividends`, desktop via `ApiDividendService` | Yield 12m, total paid, cadence, income projection |
 | News | RSS: G1, CNN Brasil, InfoMoney, Google News | Three cuts: Brasil, Economia, Mundo |
 
 Rate-limit behavior: 429/503 retried once honoring `Retry-After` with a cap;
@@ -126,15 +126,18 @@ dotnet test desktop/src/BolsaMonitor.Core.Tests
 | Web lint | `cd web; npm run lint` |
 | Web build | `cd web; npm run build` |
 | Desktop build | `dotnet build desktop/BolsaMonitor.slnx` |
-| Desktop tests | `dotnet test desktop/src/BolsaMonitor.Core.Tests` — **102/102** |
+| Desktop tests | `dotnet test desktop/src/BolsaMonitor.Core.Tests` — **115/115** |
 
 Machine quirk: the shell is **PowerShell 5.1**. Commands must be single-line
-with `;` separators — `&` is a parse error and `&&` does not work.
+with `;` separators — `&` is a parse error and `&&` does not work. Inline
+PowerShell that contains `$` also gets mangled through `execute_command`, so
+anything with variables goes into a `.ps1` file first.
 
 ## Constraints and gotchas
 
-1. **Deploy order** — web first (`/api/app/*`, `/api/fx`), desktop package
-   second. A premature `.zip` opens but sits at "aguardando cotação".
+1. **Deploy order** — web first (`/api/app/*`, `/api/fx`, `/api/app/dividends`),
+   desktop package second. A premature `.zip` opens but sits at "aguardando
+   cotação".
 2. **Supabase URL allow-list** — unless `https://bolsa-monitor.vercel.app/**`
    and `http://localhost:3000/**` are in *Authentication → URL Configuration*,
    confirmation e-mails point to localhost no matter what the app sends. Site
@@ -154,3 +157,6 @@ with `;` separators — `&` is a parse error and `&&` does not work.
 8. **`.gitignore` only sweeps `.tmp-*`** (leading dot) at the repo root, so any
    scratch file must start with `.tmp-` to stay out of git. Do not leave loose
    `tmp-*.mjs` files behind — they are not ignored.
+9. **`replace_in_file` does not match inside `memory-bank/*.md`** (CRLF +
+   encoding mismatch on these files, even for ASCII-only fragments). Rewrite
+   those files with `write_to_file` instead of trying repeatedly.

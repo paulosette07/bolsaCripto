@@ -2,8 +2,8 @@
 
 ## Order is not optional
 
-The published desktop is a **hosted** client: it depends on `/api/app/*` and
-`/api/fx` existing in production. Therefore:
+The published desktop is a **hosted** client: it depends on `/api/app/*`,
+`/api/app/dividends` and `/api/fx` existing in production. Therefore:
 
 1. **Deploy the web first.**
 2. **Then** build, zip and publish the desktop package.
@@ -11,6 +11,11 @@ The published desktop is a **hosted** client: it depends on `/api/app/*` and
 Shipping the `.zip` first does not crash the app — it opens with an FX bar stuck
 at "aguardando cotação" and empty screens. It simply is not useful. This is
 recorded in `RELEASE_NOTES.md` under 1.3.0 §4.
+
+Corollary for new versions: if the release adds a route the desktop calls (1.4.0
+added `/api/app/dividends`), the web deploy is not just "first" — it has to be
+verified on production (`curl` the route, expect `401` without a token, not
+`404`) **before** the package is built.
 
 ## Versioning
 
@@ -70,13 +75,14 @@ Then zip the directory.
 - [ ] `cd web; npm run lint` clean
 - [ ] `cd web; npm run build` clean
 - [ ] `dotnet build desktop/BolsaMonitor.slnx` clean
-- [ ] `dotnet test desktop/src/BolsaMonitor.Core.Tests` — all green (102 as of 1.3.3)
+- [ ] `dotnet test desktop/src/BolsaMonitor.Core.Tests` — all green (115 as of 1.4.0)
 - [ ] Version bumped in the csproj (`Version` + `FileVersion`)
 - [ ] `RELEASE_NOTES.md` section added at the top
+- [ ] Any new `/api/app/*` route documented in `memory-bank/api-contracts.md`
 - [ ] Web deployed **before** the package is published
 - [ ] Secret audit run on the publish output
 - [ ] Package tested by **running the executable**, not just the HTTP routes
-- [ ] Git tag `vX.Y.Z` created and pushed
+- [ ] Git tag `vX.Y.Z` created and pushed **after** the last code change
 - [ ] ZIP attached to the GitHub Release with a short description
 
 ## Why "run the executable" is a mandatory step
@@ -96,7 +102,8 @@ any screen was drawn. HTTP tests cannot catch a DI mistake.
 
 **Therefore, every release must be checked with a clean profile** (no saved
 session): the login window must appear with the FX bar, and after logging in the
-Painel must render live data. 1.3.2 was verified this way.
+Painel must render live data. 1.3.2 was verified this way; 1.4.0 was walked screen
+by screen with `--demo` plus a real login against production.
 
 ## The window-swap bug (fixed in 1.3.3) and how it is now checked
 
@@ -125,11 +132,30 @@ Any step where the process exits is the bug coming back. The 1.3.3 package passe
 all five, against the local web (`ApiBaseUrl` overridden by an `appsettings.json`
 inside the extracted folder — that file must be deleted before zipping).
 
+## What 1.4.0 taught: the package freezes the UI text
+
+1.4.0 was committed, tagged, published, zipped and uploaded — and then a subtitle
+in the Painel was reworded. That single string is compiled into
+`BolsaMonitor.dll`, so the `.zip` attached to `v1.4.0` no longer matched the tag.
+The fix was to republish, rezip, delete the old asset, upload the new one and
+**force-move the tag** (`git tag -fa v1.4.0`) to the new commit.
+
+Rule: **the tag and the package are the last two steps, and nothing that compiles
+may be edited after them.** Cosmetic copy changes are part of the code freeze, not
+an exception to it. If a reword slips through anyway, republish and force-move the
+tag — never ship a tag whose binary differs from what the notes describe.
+
+Verification that the asset really is the fresh one: the GitHub API for the
+release must show the new `size` and `state: uploaded`, not just the asset name.
+
 ## GitHub Release
 
 - Target: `paulosette07/bolsaCripto`.
 - Release body: the top section of `RELEASE_NOTES.md`.
 - Asset: the `.zip`.
+- Uploading the ~79 MB asset by hand is fine, but the API path
+  (`.tmp-shots/repack.ps1` style: delete asset → upload → confirm) is what makes
+  a replacement verifiable.
 - The repository is **public**, which is what allows unlimited GitHub Actions
   minutes for the 5-minute alert workflow.
 
@@ -138,8 +164,8 @@ inside the extracted folder — that file must be deleted before zipping).
 Migrations are **not** part of the release automation. New schema goes into
 `web/supabase/migrations/NNNN_name.sql`, is reviewed for idempotency, ends with
 `notify pgrst, 'reload schema'`, and is applied by hand in the Supabase SQL
-Editor. The release notes should state "Nenhuma migração nesta versão" (as 1.2.2
-and 1.3.0 did) or list the new file.
+Editor. The release notes should state "Nenhuma migração nesta versão" (as 1.2.2,
+1.3.0 and 1.4.0 did) or list the new file.
 
 ## Rollback
 

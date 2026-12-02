@@ -78,7 +78,8 @@ do topo de cada tela.
 - **Projeção de renda** quando o ativo está na carteira (por ano e por mês).
 
 `computeDividendMetrics` é pura (eventos + preço → métricas), o que permite testar a
-periodicidade sem rede.
+periodicidade sem rede. O app desktop recebe a mesma ficha pronta pelo servidor
+(`GET /api/app/dividends`), para não precisar falar com o Yahoo.
 
 ### Favoritos
 
@@ -125,7 +126,7 @@ As migrações ficam em `web/supabase/migrations/` e são aplicadas **manualment
 
 | Arquivo | O que cria |
 | --- | --- |
-| `0001_init.sql` | Tipos `asset_type`/`alert_direction`, tabelas `portfolio` e `alerts`, RLS |
+| `0001_init.sql` | Tipos `asset_type`/`alert_condition`, tabelas `profiles`, `portfolio`, `price_alerts` e `alert_events`, triggers, RLS |
 | `0002_favorites.sql` | Tabela `favorites` (cards de ativos favoritados), RLS e unicidade |
 
 Rode `0002_favorites.sql` depois do `0001_init.sql`. Sem ela a tela de mercado continua
@@ -233,6 +234,7 @@ para JSON:
 | `GET /api/app/search` | busca de ativos (B3 + cripto) |
 | `GET /api/app/macro` | indicadores e juros do painel |
 | `GET /api/app/news` | manchetes por recorte |
+| `GET /api/app/dividends` | ficha de proventos (yield 12m, cadência, histórico, projeção) |
 | `POST /api/app/auth/sign-in` · `auth/refresh` · `auth/sign-out` | login, renovação e encerramento de sessão — o executável não tem mais a chave do Supabase |
 | `GET/POST/PATCH/DELETE /api/app/portfolio` | posições da carteira do usuário |
 | `GET /api/app/favorites` · `POST /api/app/favorites/toggle` | favoritos, com o teto de 12 conferido no servidor |
@@ -243,6 +245,10 @@ para JSON:
 executável **sem credencial de e-mail**. O servidor usa a mesma rotina do cron
 (`web/lib/alerts/run.ts`), então a trava atômica de `last_notified_at` vale para os dois
 caminhos e nenhum alerta gera dois e-mails.
+
+`GET /api/app/dividends` segue a mesma lógica: o Yahoo é consultado aqui, não no desktop. O
+`price` em reais vai na query porque o yield é calculado sobre ele — sem preço a rota devolve
+`dividendYield: null` em vez de inventar um valor.
 
 `web/proxy.ts` deixa passar as rotas `/api/app/*` sem consultar a sessão do cookie — o
 token do header é que identifica o usuário, e uma ida ao GoTrue por requisição só
@@ -269,9 +275,9 @@ O modo demonstração não usa Supabase nem rede. O padrão da release é o **mo
 hospedado**: `appsettings.defaults.json` (versionado, só dados públicos) já aponta para
 `https://bolsa-monitor.vercel.app`, e o app consome `/api/app/*` com o token do próprio
 usuário. Nesse modo a release **não carrega chave nenhuma** — nem Brapi, nem CoinGecko,
-nem Resend/SMTP, nem a URL e a chave do Supabase. Login, carteira, favoritos e alertas
-também passam pelo servidor, que chama o banco com o token do próprio usuário (sem
-service role): quem tem as credenciais é o servidor.
+nem Resend/SMTP, nem a URL e a chave do Supabase. Login, carteira, favoritos, alertas e
+proventos também passam pelo servidor, que chama o banco com o token do próprio usuário
+(sem service role): quem tem as credenciais é o servidor.
 
 Para rodar contra os provedores com chaves próprias (modo **direto**), deixe `ApiBaseUrl`
 vazio e copie `src/BolsaMonitor.Desktop/appsettings.example.json` para `appsettings.json`.
@@ -280,11 +286,17 @@ Detalhes em [`desktop/README.md`](desktop/README.md).
 A cotação do dólar aparece no rodapé de todas as telas do desktop, inclusive no login.
 
 A tela **Mercado** também alterna a moeda de criptomoedas entre **Real** e **Dólar**;
-ativos da B3 permanecem em reais porque essa é a única cotação real negociada.
+ativos da B3 permanecem em reais porque essa é a única cotação real negociada. A escolha
+feita ali vale imediatamente em todas as telas (Mercado, Painel e Carteira), porque
+`DisplayCurrencyPreference` é um serviço único que avisa quem depende dele.
 
 A mesma tela traz a faixa de **Favoritos** em cards: a estrela ao lado do ticker (ou no
 canto do card) alterna o ativo na lista. No modo `--demo` os favoritos vêm de
 `DemoFavoriteRepository`, em memória; fora dele vêm da tabela `favorites`.
+
+A **ficha de proventos** abre junto com a cotação: yield 12 meses, total pago, cadência,
+média por pagamento, últimos proventos e estimativa do próximo. Se o servidor não responder,
+a ficha fica vazia e a cotação continua na tela — provento é acessório, preço não é.
 
 O **Painel** repete os blocos da versão web: faixa de indicadores (dólar, euro, ouro por
 grama e Ibovespa), notícias com abas por recorte e os juros do Banco Central. As regras são
@@ -292,9 +304,16 @@ as mesmas (`MacroClient` e `NewsService` em `BolsaMonitor.Core`), inclusive a fa
 independente por fonte; no modo `--demo` entram `DemoMacroService` e `DemoNewsService`, que
 não tocam a rede. As manchetes abrem no navegador padrão.
 
+Em 1.4.0 a **Carteira** passou a mostrar dois resumos separados — ações em reais e cripto na
+moeda escolhida — e a tela **Configurações** concentra a preferência de moeda e o câmbio do
+dia com fonte e data de referência. A preferência fica em
+`%APPDATA%\BolsaMonitor\preferences.json`, uma entrada por e-mail; na web o equivalente é o
+cookie `bm-display-currency`. Nenhuma das duas viaja para o servidor como dado de conta.
+
 ## Testes
 
 - `web`: `npx tsc --noEmit` e `npm run build`.
-- `desktop`: `dotnet test src/BolsaMonitor.Core.Tests` — 102 testes: formatação, carteira,
-  alertas, regras de alerta e de favoritos, parsing de RSS e o contrato JSON de
-  `/api/app/*` (`ApiJsonTests`, `AccountJsonTests`, `RowsJsonTests`).
+- `desktop`: `dotnet test src/BolsaMonitor.Core.Tests` — 115 testes: formatação, carteira,
+  alertas, regras de alerta e de favoritos, proventos (`DividendCalculatorTests`), parsing
+  de RSS e o contrato JSON de `/api/app/*` (`ApiJsonTests`, `AccountJsonTests`,
+  `RowsJsonTests`).
