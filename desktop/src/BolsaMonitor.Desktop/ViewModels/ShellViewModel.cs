@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 
 using BolsaMonitor.Core.Alerts;
 using BolsaMonitor.Core.Data;
@@ -81,7 +82,15 @@ public sealed partial class ShellViewModel : ObservableObject
         _currentPage = _dashboard;
         _selectedNavKey = "dashboard";
         NavItems[0].IsActive = true;
+
+        AlertStatus = $"Alertas: verificando a cada {AlertPollMinutes} minutos.";
+        RefreshStatusText = DescribeIdleStatus();
+
+        AttachPage(_dashboard);
     }
+
+    /// <summary>Página atualmente inscrita nos eventos de recarga.</summary>
+    private PageViewModel? _attachedPage;
 
     /// <summary>Disparado quando o usuário sai — a janela volta para o login.</summary>
     public event EventHandler? SignedOut;
@@ -106,11 +115,28 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     private string _userEmail = string.Empty;
 
+    /// <summary>
+    /// Situação do refresh automático no rodapé: "Atualiza sozinho a cada 5
+    /// min" antes da primeira leitura, "Atualizado às 14:32 · a cada 5 min"
+    /// depois. É o equivalente ao texto que a web mostra ao lado de Atualizar.
+    /// </summary>
     [ObservableProperty]
-    private string _alertStatus = "Alertas: verificando a cada 5 minutos.";
+    private string _refreshStatusText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isRefreshingPage;
+
+    [ObservableProperty]
+    private string _alertStatus = string.Empty;
 
     [ObservableProperty]
     private bool _isCheckingAlerts;
+
+    /// <summary>Cadência do refresh automático, vinda de `appsettings`.</summary>
+    public int AutoRefreshMinutes => _options.EffectiveAutoRefreshMinutes;
+
+    /// <summary>Cadência da verificação de alertas, vinda de `appsettings`.</summary>
+    public int AlertPollMinutes => _options.EffectiveAlertPollMinutes;
 
     [ObservableProperty]
     private string? _toastMessage;
@@ -120,6 +146,20 @@ public sealed partial class ShellViewModel : ObservableObject
     public string CurrentSubtitle => CurrentPage.Subtitle;
 
     public bool IsCurrentPageBusy => CurrentPage.IsBusy;
+
+    /// <summary>
+    /// A página aberta mudou: os eventos de recarga vão para a nova tela. Um
+    /// refresh que terminar depois da troca continua atualizando a página que
+    /// o disparou, sem mexer no rodapé da tela nova.
+    /// </summary>
+    partial void OnCurrentPageChanged(PageViewModel value)
+    {
+        DetachPage(_attachedPage);
+        AttachPage(value);
+        UpdateRefreshStatus();
+    }
+
+    partial void OnIsRefreshingPageChanged(bool value) => UpdateRefreshStatus();
 
     /// <summary>Carrega o usuário, avisa sobre e-mail e abre o painel.</summary>
     public async Task InitializeAsync()
@@ -183,8 +223,121 @@ public sealed partial class ShellViewModel : ObservableObject
         await next.LoadAsync().ConfigureAwait(true);
     }
 
+    /// <summary>
+    /// Botão *Atualizar* da shell: relê a página aberta e a faixa do dólar agora,
+    /// com o mesmo carinho do refresh automático (nada do que está digitado some).
+    /// </summary>
     [RelayCommand]
-    private Task RefreshAsync() => CurrentPage.LoadAsync();
+    private async Task RefreshAsync()
+    {
+        await Task.WhenAll(CurrentPage.LoadAsync(), RateTicker.RefreshAsync()).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Uma rodada do refresh automático — o equivalente desktop do
+    /// `router.refresh()` que a web dispara a cada 5 minutos.
+    ///
+    /// Recarrega a página aberta e a faixa do dólar em segundo plano: sem tela de
+    /// carregamento, sem perder o range do gráfico nem o formulário em
+    /// preenchimento. Se o usuário estiver no meio de uma ação, a rodada é
+    /// descartada e a próxima acontece no intervalo seguinte.
+    /// </summary>
+    public async Task AutoRefreshAsync()
+    {
+        if (IsRefreshingPage || CurrentPage.IsBusy)
+        {
+            return;
+        }
+
+        IsRefreshingPage = true;
+
+        try
+        {
+            await Task.WhenAll(
+                    CurrentPage.RefreshInBackgroundAsync(),
+                    RateTicker.RefreshAsync())
+                .ConfigureAwait(true);
+        }
+        finally
+        {
+            IsRefreshingPage = false;
+        }
+    }
+
+    private void AttachPage(PageViewModel page)
+    {
+        _attachedPage = page;
+
+        page.Loaded += OnPageLoaded;
+        page.BackgroundRefreshFailed += OnPageRefreshFailed;
+        page.PropertyChanged += OnPagePropertyChanged;
+    }
+
+    private void DetachPage(PageViewModel? page)
+    {
+        if (page is null)
+        {
+            return;
+        }
+
+        page.Loaded -= OnPageLoaded;
+        page.BackgroundRefreshFailed -= OnPageRefreshFailed;
+        page.PropertyChanged -= OnPagePropertyChanged;
+
+        if (ReferenceEquals(_attachedPage, page))
+        {
+            _attachedPage = null;
+        }
+    }
+
+    private void OnPageLoaded(object? sender, EventArgs e)
+    {
+        if (ReferenceEquals(sender, CurrentPage))
+        {
+            UpdateRefreshStatus();
+        }
+    }
+
+    private void OnPagePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!ReferenceEquals(sender, CurrentPage))
+        {
+            return;
+        }
+
+        if (e.PropertyName is nameof(PageViewModel.LastLoadedAt) or nameof(PageViewModel.IsRefreshing))
+        {
+            UpdateRefreshStatus();
+        }
+    }
+
+    /// <summary>
+    /// A recarga automática falhou: a tela mantém os dados anteriores. O rodapé
+    /// avisa que este ciclo não passou — silêncio faria o preço parecer fresco.
+    /// </summary>
+    private void OnPageRefreshFailed(object? sender, string message)
+    {
+        if (ReferenceEquals(sender, CurrentPage))
+        {
+            RefreshStatusText = $"Sem atualização às {DateTimeOffset.Now:HH:mm} · {message}";
+        }
+    }
+
+    private void UpdateRefreshStatus()
+    {
+        if (IsRefreshingPage || CurrentPage.IsRefreshing)
+        {
+            RefreshStatusText = "Atualizando dados…";
+
+            return;
+        }
+
+        RefreshStatusText = CurrentPage.LastLoadedAt is { } loadedAt
+            ? $"Atualizado às {loadedAt:HH:mm} · a cada {AutoRefreshMinutes} min"
+            : DescribeIdleStatus();
+    }
+
+    private string DescribeIdleStatus() => $"Atualiza sozinho a cada {AutoRefreshMinutes} min";
 
     /// <summary>
     /// A moeda mudou em Configurações: a página aberta precisa recarregar, porque

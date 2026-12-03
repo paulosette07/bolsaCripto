@@ -209,9 +209,22 @@ favorites(id, user_id, ticker, asset_type, crypto_id, created_at)
 | Constant | Value | Meaning |
 | --- | --- | --- |
 | `REFRESH_INTERVAL_MINUTES` | 5 | Client `router.refresh()` cadence on Painel/Mercado/Carteira |
+| `AutoRefreshMinutes` (desktop) | 5 | `DispatcherTimer` in `MainWindow` reloads the open page + FX ticker, silently |
 | `QUOTE_REVALIDATE_SECONDS` | 240 | Server cache slightly shorter than the refresh |
 | FX cache | 240 s | `market/fx.ts` `revalidate` |
 | Macro/news API cache | 120 s | `/api/macro`, `/api/news` |
+
+The desktop mirrors this cadence with its own clock rather than a browser timer:
+`MainWindow.xaml.cs` keeps a `DispatcherTimer` per concern (`AutoRefreshMinutes`
+for data, `AlertPollMinutes` for alerts), and the tick calls
+`ShellViewModel.AutoRefreshAsync`. That method routes through
+`PageViewModel.RefreshInBackgroundAsync`, which runs the very same `LoadAsync`
+without `IsBusy` — so a reload never blinks a spinner, never disables an input
+and never replaces a price with an error. ViewModels stay free of WPF: the
+Dispatcher lives in the window, the pages only expose "load", "load quietly",
+`LastLoadedAt` and a `BackgroundRefreshFailed` event that the shell turns into
+the "Sem atualização às HH:mm" status line. Minimising pauses both timers;
+restoring reloads immediately.
 
 `components/layout/auto-refresh.tsx` drives the client timer and restarts it
 when the tab regains focus. Alert checks use `noStore: true` — they need the

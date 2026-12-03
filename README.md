@@ -65,6 +65,14 @@ Painel, Mercado e Carteira chamam `router.refresh()` a cada 5 minutos
 sem recarregar a página. O intervalo também aparece em Configurações e no botão **Atualizar**
 do topo de cada tela.
 
+O app desktop segue a mesma cadência: um `DispatcherTimer` em `MainWindow.xaml.cs` chama
+`ShellViewModel.AutoRefreshAsync` a cada `AutoRefreshMinutes` (5 por padrão, em
+`appsettings.json`) e recarrega a tela aberta e a faixa do dólar **em segundo plano** — sem
+tela de carregamento, sem apagar o range do gráfico nem o formulário em preenchimento. A
+barra lateral mostra "Atualizado às HH:mm · a cada 5 min" e avisa quando um ciclo falha,
+mantendo os dados anteriores na tela. Minimizar a janela pausa os timers; restaurar relê na
+hora.
+
 ### Proventos (dividendos dos ativos da B3)
 
 `web/lib/market/fundamentals.ts` calcula, a partir do histórico de dividendos do Yahoo
@@ -284,6 +292,12 @@ vazio e copie `src/BolsaMonitor.Desktop/appsettings.example.json` para `appsetti
 Detalhes em [`desktop/README.md`](desktop/README.md).
 
 A cotação do dólar aparece no rodapé de todas as telas do desktop, inclusive no login.
+
+As informações se atualizam sozinhas a cada 5 minutos, como na web: Painel, Mercado,
+Carteira, Alertas e Configurações releem os dados, e a faixa do dólar busca o câmbio de
+novo (`AutoRefreshMinutes` em `appsettings.json`, 5 por padrão — o texto da barra lateral e
+o de Configurações acompanham o número configurado). A recarga é silenciosa: nada do que
+está digitado some e a cotação anterior continua na tela se a fonte cair.
 
 A tela **Mercado** também alterna a moeda de criptomoedas entre **Real** e **Dólar**;
 ativos da B3 permanecem em reais porque essa é a única cotação real negociada. A escolha

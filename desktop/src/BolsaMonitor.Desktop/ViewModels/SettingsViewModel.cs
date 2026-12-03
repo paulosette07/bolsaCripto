@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using BolsaMonitor.Core.Formatting;
 using BolsaMonitor.Core.Market;
 using BolsaMonitor.Core.Models;
+using BolsaMonitor.Core.Options;
 using BolsaMonitor.Core.Preferences;
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -49,11 +50,13 @@ public sealed partial class SettingsViewModel : PageViewModel
 {
     private readonly DisplayCurrencyPreference _preference;
     private readonly IUsdRateService _usdRate;
+    private readonly AppOptions _options;
 
-    public SettingsViewModel(DisplayCurrencyPreference preference, IUsdRateService usdRate)
+    public SettingsViewModel(DisplayCurrencyPreference preference, IUsdRateService usdRate, AppOptions options)
     {
         _preference = preference;
         _usdRate = usdRate;
+        _options = options;
 
         CurrencyOptions = new ObservableCollection<CurrencyPreferenceOption>
         {
@@ -99,9 +102,15 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty]
     private string? _savedMessage;
 
-    /// <summary>Intervalo do refresh automático, igual ao das outras telas.</summary>
+    /// <summary>
+    /// Como as telas se atualizam. O número vem do mesmo `AutoRefreshMinutes` que
+    /// o timer da janela usa: mudar o appsettings muda este texto junto, sem
+    /// prometer uma cadência que o app não cumpre.
+    /// </summary>
     public string RefreshCadenceText =>
-        "Painel, Mercado e Carteira recarregam as cotações quando você toca em Atualizar ou ao voltar para a aba.";
+        $"Painel, Mercado, Carteira e Alertas releem os dados sozinhos a cada {_options.EffectiveAutoRefreshMinutes} minutos, " +
+        "como na versão web — o range do gráfico e o formulário em preenchimento continuam como estão. " +
+        "O botão Atualizar força uma leitura imediata.";
 
     public override Task LoadAsync(CancellationToken cancellationToken = default) =>
         RunGuardedAsync(async () =>

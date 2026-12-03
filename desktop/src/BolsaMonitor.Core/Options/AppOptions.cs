@@ -59,6 +59,23 @@ public sealed class AppOptions
     public int AlertPollMinutes { get; set; } = 5;
 
     /// <summary>
+    /// Cadência do refresh automático das telas — a mesma da web
+    /// (`REFRESH_INTERVAL_MINUTES` = 5). Painel, Mercado, Carteira, Alertas e a
+    /// faixa do dólar releem os dados neste intervalo, mantendo o que o usuário
+    /// tem na tela (range do gráfico, formulário em preenchimento).
+    ///
+    /// Vale como *sugestão de fábrica*: a tela de Configurações mostra o número
+    /// daqui, e um `appsettings.json` pode mudá-lo sem recompilar.
+    /// </summary>
+    public int AutoRefreshMinutes { get; set; } = 5;
+
+    /// <summary>Intervalo efetivo do refresh automático, nunca abaixo de 1 minuto.</summary>
+    public int EffectiveAutoRefreshMinutes => Math.Max(1, AutoRefreshMinutes);
+
+    /// <summary>Intervalo efetivo da verificação de alertas, nunca abaixo de 1 minuto.</summary>
+    public int EffectiveAlertPollMinutes => Math.Max(1, AlertPollMinutes);
+
+    /// <summary>
     /// `true` quando os dados de mercado vêm do servidor do Bolsa Monitor.
     /// Nesse modo Brapi/CoinGecko/Yahoo/Resend **não** são consultados aqui.
     /// </summary>

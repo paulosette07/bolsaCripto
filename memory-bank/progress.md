@@ -45,6 +45,7 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | Carteira with parity to `web/lib/portfolio.ts` | ✅ | `Core/Portfolio/PortfolioCalculator.cs` |
 | Alertas: local monitor (direct/demo) vs server runner (hosted) | ✅ | `Core/Alerts/AlertMonitor.cs`, `ApiAlertRunner.cs` |
 | FX bar on every screen, including login | ✅ | `Views/RateTickerBar.xaml`, `ViewModels/RateTickerViewModel.cs` |
+| Automatic 5-minute refresh of the open page + FX ticker, silent (1.5.0) | ✅ verified in `--demo`: status advanced across the tick and the typed ticker survived it | `MainWindow.xaml.cs` (`DispatcherTimer`), `ViewModels/ShellViewModel.cs`, `ViewModels/PageViewModel.cs` |
 | Dark theme with custom ComboBox/ScrollBar templates | ✅ | `Resources/Theme.xaml` |
 | `LEIA-ME.txt` shipped inside the package | ✅ | csproj `<None Include="..\..\LEIA-ME.txt" Link="LEIA-ME.txt">` |
 | Proventos card, Settings screen, portfolio split by group (1.4.0) | ✅ | `Core/Market/DividendCalculator.cs`, `Core/Preferences/*`, `Views/SettingsView.xaml`, `Core/Portfolio/PortfolioCalculator.cs` |
@@ -79,6 +80,7 @@ a renamed JSON field would break production with a green build.
 
 | Tag | Headline |
 | --- | --- |
+| `v1.5.0` | Windows app refreshes itself every 5 minutes, like the web: silent background reload of the open page + FX ticker, "Atualizado às HH:mm" status, `AutoRefreshMinutes` in `appsettings.json` |
 | `v1.4.0` | Desktop parity: dividend card, Settings screen, portfolio split by currency group, active-alerts list, position editing; web gains `GET /api/app/dividends` (78.9 MB) |
 | `v1.3.3` | No Supabase key in the package: login, session, portfolio, favorites and alerts behind `/api/app/*`; PDBs stripped (79 MB) |
 | `v1.3.2` | Fixes the hosted-mode DI crash (`IAlertRunner`), ships `LEIA-ME.txt`, secret audit, verified by running the `.exe` |

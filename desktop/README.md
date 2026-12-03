@@ -47,8 +47,34 @@ Precedência de configuração, do mais fraco ao mais forte: `appsettings.defaul
 
 A cotação do dólar comercial aparece no rodapé de **todas** as telas, inclusive no login —
 antes de existir sessão. Ela usa `GET /api/fx`, que é público justamente por isso, e se
-atualiza junto com a verificação de alertas (a cada 5 minutos). Se a fonte cair, a faixa
+atualiza junto com o refresh automático das telas (5 minutos). Se a fonte cair, a faixa
 mantém o último número em vez de sumir.
+
+### Atualização automática (5 minutos, como na web)
+
+As informações se atualizam sozinhas, no mesmo ritmo de `REFRESH_INTERVAL_MINUTES` da web:
+**Painel, Mercado, Carteira, Alertas e Configurações** releem os dados e a faixa do dólar
+busca o câmbio de novo a cada `AutoRefreshMinutes` (5 por padrão, em `appsettings.json`).
+
+Como isso funciona sem atrapalhar:
+
+- o **timer** fica em `MainWindow.xaml.cs` (`DispatcherTimer`), então as ViewModels seguem
+  sem dependência de UI e testáveis;
+- a recarga é **em segundo plano** (`PageViewModel.RefreshInBackgroundAsync`): nada de tela
+  de carregamento, de desabilitar os campos ou de apagar o que está sendo digitado — o range
+  do gráfico, o formulário de cadastro e o painel de edição da carteira continuam como
+  estavam (inclusive reancorando a edição pelo id da posição);
+- se o usuário estiver no meio de uma ação (`IsBusy`), a rodada é **descartada** e a próxima
+  acontece no intervalo seguinte;
+- se a fonte cair, a tela **mantém os dados anteriores** e a barra lateral avisa
+  ("Sem atualização às HH:mm · motivo") em vez de trocar preço por mensagem de erro;
+- **minimizar** a janela pausa os timers e restaurar relê na hora — o mesmo motivo pelo qual
+  o navegador estrangula o refresh de uma aba em segundo plano.
+
+Na barra lateral, acima do status de alertas, fica o mesmo texto que a web mostra ao lado do
+botão Atualizar: "Atualizado às 14:32 · a cada 5 min" (antes da primeira leitura,
+"Atualiza sozinho a cada 5 min"). O botão **Atualizar** do topo de cada tela força a leitura
+na hora e usa o mesmo caminho de código.
 
 ### Modo demonstração (sem chaves, sem rede)
 
@@ -93,6 +119,8 @@ só o `SupabaseUrl`, por exemplo, sem repetir o resto.
 | `EmailProvider` | Só no modo direto: `resend` (padrão) ou `smtp`. |
 | `ResendApiKey` / `ResendFrom` | Envio via Resend (modo direto). |
 | `SmtpHost` / `SmtpPort` / `SmtpSecure` / `SmtpUser` / `SmtpPassword` / `SmtpFrom` | Envio via SMTP (modo direto; ex.: Gmail com senha de app). |
+| `AutoRefreshMinutes` | Cadência do refresh automático das telas, em minutos (`5` = o mesmo ritmo da web). Mínimo 1. | 
+| `AlertPollMinutes` | Cadência da verificação de alertas feita pelo app, em minutos. Mínimo 1. |
 
 No modo direto, `SupabaseUrl`/`SupabaseAnonKey` são obrigatórios. Sem e-mail configurado o
 app funciona normalmente e mostra um aviso na tela de Alertas — você continua vendo quais
@@ -142,7 +170,7 @@ A checagem roda em mais de um lugar, de propósito:
 
 1. **Cron do servidor** (`web/app/api/alerts/check`, via GitHub Actions) — garante o
    disparo com o app fechado.
-2. **Neste app**, a cada 5 minutos e no botão *Verificar agora*.
+2. **Neste app**, a cada `AlertPollMinutes` (5 por padrão) e no botão *Verificar agora*.
 
 Quem executa o passo 2 depende do modo de dados:
 

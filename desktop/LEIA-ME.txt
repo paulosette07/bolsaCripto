@@ -21,6 +21,11 @@ Nao e preciso configurar nada. O app ja vem apontando para o servidor do
 Bolsa Monitor (arquivo appsettings.defaults.json, com o endereco do servidor
 e nada mais).
 
+As informacoes se atualizam sozinhas a cada 5 minutos, como no site: cotacoes,
+carteira, alertas e o dolar do rodape. O horario da ultima leitura aparece na
+barra lateral ("Atualizado as 14:32 - a cada 5 min"). Nada do que voce estiver
+digitando se perde, e minimizar a janela pausa a atualizacao.
+
 3. O QUE O APP NAO CARREGA
 --------------------------
 Nenhuma chave: nem token da Brapi, nem chave da CoinGecko, nem credencial de

@@ -1,3 +1,59 @@
+# Versão 1.5.0 — o app Windows passou a atualizar sozinho a cada 5 minutos
+
+## O que muda para quem usa
+
+Até a 1.4.0, Painel, Mercado, Carteira, Alertas e Configurações só reliam os dados ao abrir a
+tela, ao clicar em **Atualizar** ou ao trocar a moeda. Agora as informações **se atualizam
+sozinhas a cada 5 minutos**, junto com a faixa do dólar — o mesmo ritmo que a versão web já
+usa (`REFRESH_INTERVAL_MINUTES`).
+
+A barra lateral, acima do status dos alertas, mostra o estado dessa atualização:
+
+```
+Atualizado às 14:32 · a cada 5 min
+```
+
+Antes da primeira leitura o texto é "Atualiza sozinho a cada 5 min"; se um ciclo falhar, ele
+diz "Sem atualização às 14:37 · motivo" — e o preço anterior continua na tela, em vez de virar
+mensagem de erro.
+
+## O que **não** muda (de propósito)
+
+- **Nada do que você digitou se perde.** A recarga é em segundo plano: não acende indicador
+  de carregamento, não desabilita campo nenhum. O range do gráfico continua o mesmo, o
+  formulário da Carteira segue preenchido e o painel de edição de uma posição continua aberto
+  (reancorado pelo id, com os valores atualizados).
+- **A cotação anterior não é descartada** quando a fonte cai: a tela mantém o último número e
+  o rodapé avisa que aquele ciclo não passou.
+- **Se você estiver no meio de uma ação** (salvar, cadastrar, verificar alerta), a rodada é
+  pulada e a próxima acontece no intervalo seguinte.
+- **Minimizar pausa a atualização.** Restaurar a janela relê na hora — o mesmo motivo pelo
+  qual o navegador estrangula o refresh de uma aba em segundo plano.
+
+## Configuração
+
+O intervalo vem de `appsettings.json`, sem recompilar:
+
+```json
+{ "AutoRefreshMinutes": 5 }
+```
+
+O mínimo é 1 minuto. Os textos da barra lateral e da tela Configurações leem esse mesmo
+número — nada de prometer 5 minutos e entregar outro valor.
+
+## Por dentro
+
+| Peça | Onde | Papel |
+| --- | --- | --- |
+| Timer | `MainWindow.xaml.cs` | `DispatcherTimer` de `AutoRefreshMinutes`; pausa ao minimizar, relê ao restaurar |
+| Rodada | `ShellViewModel.AutoRefreshAsync` | Recarrega a página aberta e o câmbio, sem ocupar a tela |
+| Carga silenciosa | `PageViewModel.RefreshInBackgroundAsync` | Executa o mesmo `LoadAsync` sem `IsBusy` e sem trocar dados por erro |
+| Status | `ShellViewModel` + barra lateral | "Atualizado às HH:mm · a cada N min", com aviso de falha |
+| Preservação | `PortfolioViewModel.LoadAsync` | Reancora o painel de edição pelo id após a lista ser reconstruída |
+
+A verificação de alertas continua com timer próprio (`AlertPollMinutes`, 5 por padrão), então
+mudar a cadência da tela não muda a cadência dos e-mails.
+
 # Versão 1.4.0 — o desktop alcança a web: proventos, Configurações e carteira por moeda
 
 ## 1. O que entrou

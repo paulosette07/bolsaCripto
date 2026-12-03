@@ -68,6 +68,16 @@
                 <StackPanel Grid.Row="3">
                     <Border Style="{StaticResource Divider}" Margin="6,0,6,12" />
 
+                    <!--
+                        Refresh automático: o mesmo texto que a web mostra ao lado
+                        de Atualizar ("Atualizado às 14:32 · a cada 5 min"). Fica
+                        fixo aqui para valer em qualquer tela aberta.
+                    -->
+                    <TextBlock Text="{Binding RefreshStatusText}"
+                               Style="{StaticResource Caption}"
+                               TextWrapping="Wrap"
+                               Margin="8,0,8,8" />
+
                     <TextBlock Text="{Binding AlertStatus}"
                                Style="{StaticResource Caption}"
                                TextWrapping="Wrap"

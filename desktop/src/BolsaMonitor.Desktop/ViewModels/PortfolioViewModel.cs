@@ -201,6 +201,16 @@ public sealed partial class PortfolioViewModel : PageViewModel
 
             OnPropertyChanged(nameof(HasPositions));
 
+            // A recarga automática troca a lista inteira de objetos. Se o painel
+            // de edição estava aberto, ele apontaria para um item que não está
+            // mais na coleção: reancoramos pelo id, sem tocar no que o usuário
+            // já digitou — os campos são propriedades próprias, não do item.
+            if (EditingPosition is { } editing &&
+                Positions.FirstOrDefault(position => position.Id == editing.Id) is { } refreshed)
+            {
+                EditingPosition = refreshed;
+            }
+
             MissingQuotesCount = summary.MissingQuotesCount;
 
             ApplyGroups(summary);
