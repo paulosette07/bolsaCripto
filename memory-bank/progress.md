@@ -50,11 +50,11 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | `LEIA-ME.txt` shipped inside the package | ✅ | csproj `<None Include="..\..\LEIA-ME.txt" Link="LEIA-ME.txt">` |
 | Proventos card, Settings screen, portfolio split by group (1.4.0) | ✅ | `Core/Market/DividendCalculator.cs`, `Core/Preferences/*`, `Views/SettingsView.xaml`, `Core/Portfolio/PortfolioCalculator.cs` |
 | Currency preference per account, `%APPDATA%\BolsaMonitor\preferences.json` | ✅ | `Core/Preferences/PreferencesStore.cs` (corrupted file treated as "no preference") |
-| Published release `BolsaMonitor-win-x64-1.4.0.zip` | ✅ | GitHub Releases, tag `v1.4.0` — 78.89 MB, `state=uploaded`, replaced after the tag was force-moved to `34bb74e` |
+| Published release `BolsaMonitor-win-x64-1.5.0.zip` | ✅ | GitHub Releases, tag `v1.5.0` — 78.89 MB, 528 entries, `state=uploaded`; built from `35a6696`, the same commit the tag points at |
 
 ## Tests
 
-**Verified on 2026-12-02** on `34bb74e`:
+**Verified on 2026-12-02** on `34bb74e`; desktop gates re-run on `35a6696` (build + 115/115 tests, web untouched):
 
 | Gate | Command | Result |
 | --- | --- | --- |
@@ -116,17 +116,26 @@ Candidate (optional) work, in rough value order:
   `portfolio` 401, `/api/fx` 200 with `rate:5.568, source:bcb`, and
   `POST /api/app/auth/sign-in` with a bogus password answers **401**
   `E-mail ou senha incorretos.` — proving the server still reaches GoTrue.
-- **Desktop**: 1.4.0 published — head `34bb74e`, tag `v1.4.0`, GitHub Release
-  `v1.4.0` with `BolsaMonitor-win-x64-1.4.0.zip` (**78.89 MB**,
-  `state=uploaded`). The asset was replaced after the tag was force-moved, so tag
-  and binary match, and again after the documentation sweep of 2026-12-02
-  (`1466bea`) rebuilt it with the corrected `LEIA-ME.txt` from the same binaries.
+- **Desktop**: 1.5.0 published — head `35a6696`, tag `v1.5.0`, GitHub Release
+  `v1.5.0` with `BolsaMonitor-win-x64-1.5.0.zip` (**78.89 MB**, 528 entries, zero
+  `.pdb`, no `appsettings.json`, `state=uploaded`). Release id `467178611`;
+  title and body proved by codepoint (`U+2014` and `U+00E7` present, no
+  `U+00E2`+`U+20AC`).
 - **Tests**: 115, counted from the source — 88 `[Fact]` + 27 `[InlineData]` —
-  all green on `1466bea`.
-- **Order respected**: the deploy went out before the release asset, as
-  `release-process.md` requires. Note that Vercel is **not** wired to the GitHub
-  repo — a push does not deploy; production is published by hand with
-  `cd web; vercel --prod`.
+  all green on `35a6696`, plus `dotnet build` of the whole solution.
+- **Order**: no web deploy this time. 1.5.0 touches only the desktop (the web has
+  had its 5-minute refresh since 1.2.0), so there was no route for production to
+  serve first. Vercel is **not** wired to the GitHub repo — a push does not
+  deploy; production is still published by hand with `cd web; vercel --prod`.
+  Web gates were therefore not re-run: no file under `web/` changed.
+- **Verified on the published binary** (not the build output), by UI Automation
+  in `--demo`: window `Bolsa Monitor`, the sidebar reads
+  "Atualizado às HH:mm · a cada 5 min", all five screens render their own content
+  (Painel `Patrim…`, Mercado `Favoritos`/`Busque por`/`Proventos`, Carteira
+  `Quantidade`, Alertas `Novo alerta`, Configurações `criptomoedas`) and the
+  process survives the whole walk. On a copy of the package with
+  `AutoRefreshMinutes: 1`, the status advanced from 23:33 to 23:34 without the
+  user touching anything — the automatic reload is real, not just a timer.
 - **Database**: `0001_init.sql` and `0002_favorites.sql` applied on the Supabase
   project (`xhrkmndctztdfimhndnn`).
 - **Known gaps**: see the debt table in `activeContext.md`.

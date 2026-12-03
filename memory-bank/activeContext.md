@@ -1,19 +1,19 @@
 # Active Context — Bolsa Monitor
 
 **Last updated:** 2026-12-02
-**State of the tree:** `main` at `1466bea` — `34bb74e` (release commit
-`e23127b` + the panel subtitle fix) plus the documentation sweep. Released as
-**`v1.4.0`** — tag at `34bb74e`, web deployed to production (`Ready in 33s`,
-aliased to `bolsa-monitor.vercel.app`), GitHub Release published with
-`BolsaMonitor-win-x64-1.4.0.zip` (78.89 MB, `state=uploaded`). Working tree
-clean.
+**State of the tree:** `main` at `35a6696` — the 1.5.0 commit. Released as
+**`v1.5.0`** — tag at `35a6696`, GitHub Release `467178611` with
+`BolsaMonitor-win-x64-1.5.0.zip` (78.89 MB, 528 entries, `state=uploaded`). No
+web deploy: no file under `web/` changed, so production keeps the 1.4.0 build
+(all the endpoints 1.5.0 calls have existed since 1.3.3/1.4.0). Working tree
+clean after the documentation update that follows.
 
 ## Current focus
 
-Nothing is in flight. **1.4.0 is shipped on both clients**: the desktop caught
-up with the web — dividend card, Settings screen, portfolio split by currency
-group, active-alerts list, position editing — and the web grew the one route the
-new screen needs, `GET /api/app/dividends`.
+Nothing is in flight. **1.5.0 closed the last cadence gap**: the desktop now
+rereads the open screen and the FX ticker every 5 minutes on its own, the same
+rhythm the web has had since 1.2.0 — silently, without discarding a half-typed
+form, an open edit panel or the chart range.
 
 Next step is whatever the user asks for; the backlog below is candidate work
 derived from reading the code, not a decision already taken.
@@ -169,6 +169,45 @@ window appears, closing it exits the process.
 | README documents `/api/macro` and `/api/news` as authenticated; `/api/fx` is public by design | — | Keep `/api/fx` public: the desktop FX bar needs it before login |
 | `AssemblyVersion` stays `1.0.0.0` while `Version`/`FileVersion` move | Fine for now | WPF does not need assembly version bumps; only change if something binds to it |
 | `SUPABASE_SERVICE_ROLE_KEY` in `web/.env.local` is **invalid** | Local only | Verified 2026-12-02: the value there is 41 chars (a real `sb_secret_` key is longer) and PostgREST *and* `/auth/v1/admin/users` answer **401** with an empty body, for `apikey`, `Authorization: Bearer`, and both together. Production is unaffected — `POST /api/alerts/check` returned `{"ok":true,...}` using the key in Vercel. Re-paste the secret from Supabase → Project Settings → API keys before running anything that needs the admin client locally |
+
+## 1.5.0 — the desktop refreshes itself (released 2026-12-02)
+
+The web has refreshed every 5 minutes since 1.2.0 (`REFRESH_INTERVAL_MINUTES`);
+the desktop only reread on open, on **Atualizar** or on a currency change. 1.5.0
+closed that gap without touching anything the user is in the middle of doing.
+
+| Piece | Where | Role |
+| --- | --- | --- |
+| Timer | `MainWindow.xaml.cs` | `DispatcherTimer` at `AutoRefreshMinutes`; pauses on minimise, reloads on restore |
+| Round | `ShellViewModel.AutoRefreshAsync` | Reloads the current page + FX and publishes the status text |
+| Silent load | `PageViewModel.RefreshInBackgroundAsync` | Runs the same `LoadAsync` with no `IsBusy` and no error takeover |
+| Status | `ShellViewModel` + sidebar | "Atualizado às HH:mm · a cada N min", plus a quiet failure note |
+| Preservation | `PortfolioViewModel.LoadAsync` | Re-anchors the open edit panel by id after the list is rebuilt |
+
+**Decisions that are easy to undo by accident:**
+
+- A failed background round **keeps the previous numbers** and only changes the
+  footer text. Error boxes belong to a user-initiated load.
+- If a user action is in flight (`IsBusy`) or a round is already running, the
+  round is **skipped**, not queued — the next tick has fresher data anyway.
+- Alert checking keeps its own timer (`AlertPollMinutes`). Changing the screen
+  cadence must not change the e-mail cadence.
+- The sidebar and Configurações read the same number,
+  `AppOptions.EffectiveAutoRefreshMinutes` (minimum 1), so the app never promises
+  5 minutes and delivers another value.
+
+**Verified on the published binary** (not the build output), `--demo`, by UI
+Automation: window `Bolsa Monitor`, sidebar showing
+`Atualizado às 23:31 · a cada 5 min`, all five screens rendering their own
+markers (Painel `Patrim…`, Mercado `Favoritos`/`Busque por`/`Proventos`,
+Carteira `Quantidade`, Alertas `Novo alerta`, Configurações `criptomoedas`),
+process alive at the end. On a **copy** of the package with
+`AutoRefreshMinutes: 1`, the status advanced from **23:33 to 23:34** with no user
+input — the reload is real, not just a timer.
+
+The release was published through the REST API with the body sent as **UTF-8
+bytes**; the title and body were then re-read and asserted by codepoint
+(`U+2014` and `U+00E7` present, no `U+00E2`+`U+20AC`).
 
 ## 1.4.0 — the desktop catches up with the web (released 2026-12-02)
 
