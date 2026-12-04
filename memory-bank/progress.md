@@ -58,7 +58,8 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | Painel: featured/watchlist in the preferred currency, active alerts in the alert's own currency (1.6.0) | ✅ | `ViewModels/DashboardViewModel.cs`, `Views/DashboardView.xaml` |
 | `ApiUsdRateService` cache of 1 min measured from local time (was 5 min keyed on the server timestamp) | ✅ | `Core/Api/ApiUsdRateService.cs` |
 | `MoneyConverter` (BRL↔USD for alerts) + alert target currency end to end | ✅ 4 new tests | `Core/Formatting/MoneyConverter.cs`, `Core.Tests/MoneyConverterTests.cs`, `Core/Api/RowsJson.cs` |
-| Published release `BolsaMonitor-win-x64-1.5.0.zip` | ✅ | GitHub Releases, tag `v1.5.0` — 78.89 MB, 528 entries, `state=uploaded`; built from `35a6696`, the same commit the tag points at |
+| Published release `BolsaMonitor-win-x64-1.6.0.zip` | ✅ | GitHub Releases, tag `v1.6.0` — 78.89 MB, 528 entries, `state=uploaded`, release id `469718824`; built from the 1.6.0 commit, the same the tag points at |
+| Published release `BolsaMonitor-win-x64-1.5.0.zip` | ✅ | GitHub Releases, tag `v1.5.0` — 78.89 MB, 528 entries, `state=uploaded`; built from `35a6696` |
 
 ## Tests
 
@@ -118,36 +119,43 @@ Candidate (optional) work, in rough value order:
 
 ## Current status
 
-- **Web**: deployed. `https://bolsa-monitor.vercel.app` runs the 1.4.0 build —
-  `vercel --prod --yes` on 2026-12-02 (`Build Completed in /vercel/output [19s]`,
-  `Ready in 33s`), aliased to the production domain. Live checks after the deploy:
-  `GET /api/app/dividends?ticker=PETR4` answers **401**
-  `Não autenticado. Envie Authorization: Bearer <access_token>.` (route exists),
-  `portfolio` 401, `/api/fx` 200 with `rate:5.568, source:bcb`, and
-  `POST /api/app/auth/sign-in` with a bogus password answers **401**
-  `E-mail ou senha incorretos.` — proving the server still reaches GoTrue.
-- **Desktop**: 1.5.0 published — head `35a6696`, tag `v1.5.0`, GitHub Release
-  `v1.5.0` with `BolsaMonitor-win-x64-1.5.0.zip` (**78.89 MB**, 528 entries, zero
-  `.pdb`, no `appsettings.json`, `state=uploaded`). Release id `467178611`;
-  title and body proved by codepoint (`U+2014` and `U+00E7` present, no
-  `U+00E2`+`U+20AC`).
-- **Tests**: 115, counted from the source — 88 `[Fact]` + 27 `[InlineData]` —
-  all green on `35a6696`, plus `dotnet build` of the whole solution.
-- **Order**: no web deploy this time. 1.5.0 touches only the desktop (the web has
-  had its 5-minute refresh since 1.2.0), so there was no route for production to
-  serve first. Vercel is **not** wired to the GitHub repo — a push does not
-  deploy; production is still published by hand with `cd web; vercel --prod`.
-  Web gates were therefore not re-run: no file under `web/` changed.
-- **Verified on the published binary** (not the build output), by UI Automation
-  in `--demo`: window `Bolsa Monitor`, the sidebar reads
-  "Atualizado às HH:mm · a cada 5 min", all five screens render their own content
-  (Painel `Patrim…`, Mercado `Favoritos`/`Busque por`/`Proventos`, Carteira
-  `Quantidade`, Alertas `Novo alerta`, Configurações `criptomoedas`) and the
-  process survives the whole walk. On a copy of the package with
-  `AutoRefreshMinutes: 1`, the status advanced from 23:33 to 23:34 without the
-  user touching anything — the automatic reload is real, not just a timer.
+- **Web**: deployed with 1.6.0. `vercel --prod --yes` on 2026-12-04
+  (`Build Completed in /vercel/output [17s]`, `Ready in 31s`), aliased to
+  `https://bolsa-monitor.vercel.app`. Live checks after the deploy:
+  `/api/fx` answers **200** with
+  `cache-control: public, max-age=30, s-maxage=60, stale-while-revalidate=60`
+  (the header that unsticks the 5-minute ticker) and a fresh `fetchedAt`;
+  a real signup through the form **created the user** — the test account
+  `paulosette07+teste1600@gmail.com` then answers **401** `emailNotConfirmed` on
+  `/api/app/auth/sign-in`. The runtime log, however, shows
+  `[signup] confirmação pelo app indisponível: Credenciais de e-mail ou de
+  administração ausentes.` — production has **no e-mail provider**, so the
+  message went out through Supabase's mailer. See "Bloqueios de configuração" in
+  `activeContext.md`.
+- **Desktop**: 1.6.0 published — tag `v1.6.0`, GitHub Release `469718824` with
+  `BolsaMonitor-win-x64-1.6.0.zip` (**78.89 MB**, 528 entries, zero `.pdb`, no
+  `appsettings.json`, one `LEIA-ME.txt`, one `BolsaMonitor.exe`,
+  `state=uploaded`). Title and body proved by codepoint (`U+2014` and `U+00E7`
+  present, no `U+00E2`+`U+20AC`). The published `.exe` was started in `--demo`:
+  process alive, window `Bolsa Monitor`, `FileVersion 1.6.0.0`.
+- **Tests**: **119** — the 115 of 1.5.0 plus 4 `MoneyConverterTests`; the alert
+  contract test was rewritten for `targetCurrency`. All green, plus
+  `dotnet build` of the whole solution.
+- **Order**: this release had a web half, so the web went out **first**
+  (`vercel --prod --yes`) and the `.exe` came after — the desktop calls
+  `/api/app/alerts` with `targetCurrency` and a server without it would answer
+  400 on alert creation. Vercel is **not** wired to the GitHub repo: a push does
+  not deploy; production is published by hand.
+- **Verified on the published binary** (not the build output): the 1.6.0
+  `BolsaMonitor.exe` was launched with `--demo`, stayed alive and reported the
+  window title `Bolsa Monitor` with `FileVersion 1.6.0.0`. The deeper UI walk
+  recorded for 1.5.0 (all five screens + cadence tick) still applies: this
+  release changes data, not navigation.
 - **Database**: `0001_init.sql` and `0002_favorites.sql` applied on the Supabase
-  project (`xhrkmndctztdfimhndnn`).
+  project (`xhrkmndctztdfimhndnn`). `0003_alert_currency.sql` is written and
+  committed but **not applied** — no `supabase` CLI, PAT or connection string on
+  this machine. Until it runs, alerts keep working in BRL only (the code stores
+  without the column and reads it as `BRL`).
 - **Known gaps**: see the debt table in `activeContext.md`.
 
 ## Evolution of decisions (why the product looks the way it does)
