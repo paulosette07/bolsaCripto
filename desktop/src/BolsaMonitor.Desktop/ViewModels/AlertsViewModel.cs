@@ -5,6 +5,7 @@ using BolsaMonitor.Core.Data;
 using BolsaMonitor.Core.Formatting;
 using BolsaMonitor.Core.Market;
 using BolsaMonitor.Core.Models;
+using BolsaMonitor.Core.Preferences;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -49,6 +50,8 @@ public sealed partial class AlertsViewModel : PageViewModel
     private readonly IAlertRepository _alerts;
     private readonly IMarketService _market;
     private readonly IAlertRunner _monitor;
+    private readonly IUsdRateService _rates;
+    private readonly DisplayCurrencyPreference _preference;
 
     /// <summary>
     /// Recebe <see cref="IAlertRunner"/>, não o <see cref="AlertMonitor"/> concreto:
@@ -57,11 +60,18 @@ public sealed partial class AlertsViewModel : PageViewModel
     /// registrado no container — pedir o tipo concreto quebrava a shell logo após
     /// o login.
     /// </summary>
-    public AlertsViewModel(IAlertRepository alerts, IMarketService market, IAlertRunner monitor)
+    public AlertsViewModel(
+        IAlertRepository alerts,
+        IMarketService market,
+        IAlertRunner monitor,
+        IUsdRateService rates,
+        DisplayCurrencyPreference preference)
     {
         _alerts = alerts;
         _market = market;
         _monitor = monitor;
+        _rates = rates;
+        _preference = preference;
         _selectedAssetType = AssetTypeOptions[0];
         _selectedCondition = ConditionOptions[0];
         _selectedCooldown = CooldownOptions[1];
@@ -129,6 +139,16 @@ public sealed partial class AlertsViewModel : PageViewModel
 
     public bool HasEvents => Events.Count > 0;
 
+    /// <summary>
+    /// Rótulo do campo de preço na moeda que será gravada: cripto segue
+    /// Configurações, bolsa é sempre reais. Muda ao trocar o tipo de ativo.
+    /// </summary>
+    public string TargetPriceLabel =>
+        $"Preço-alvo ({_preference.ForAsset(SelectedAssetType.Type).ToSymbol()})";
+
+    partial void OnSelectedAssetTypeChanged(AssetTypeOption value) =>
+        OnPropertyChanged(nameof(TargetPriceLabel));
+
     public override Task LoadAsync(CancellationToken cancellationToken = default) =>
         RunGuardedAsync(async () =>
         {
@@ -142,6 +162,12 @@ public sealed partial class AlertsViewModel : PageViewModel
                 ? await _market.GetQuoteMapAsync(assets, cancellationToken).ConfigureAwait(true)
                 : new Dictionary<string, Quote>();
 
+            // Câmbio só é buscado quando algum alerta está em dólar.
+            var needsUsd = rows.Any(row => row.TargetDisplayCurrency == DisplayCurrency.Usd);
+            var usdBrl = needsUsd
+                ? (await _rates.GetAsync(cancellationToken).ConfigureAwait(true))?.Rate
+                : null;
+
             Alerts.Clear();
 
             foreach (var row in rows)
@@ -150,8 +176,16 @@ public sealed partial class AlertsViewModel : PageViewModel
                 var key = $"{assetType}:{row.Ticker.ToUpperInvariant()}";
                 quotes.TryGetValue(key, out var quote);
 
-                decimal? distance = quote is not null && row.TargetPrice > 0m
-                    ? ((quote.Price - row.TargetPrice) / row.TargetPrice) * 100m
+                var currency = row.TargetDisplayCurrency;
+
+                // Preço atual na moeda do alvo — comparar real com dólar daria
+                // uma distância que não existe.
+                decimal? currentPrice = quote is null
+                    ? null
+                    : MoneyConverter.ConvertFromCode(quote.Price, quote.Currency, currency, usdBrl);
+
+                decimal? distance = currentPrice is { } price && row.TargetPrice > 0m
+                    ? ((price - row.TargetPrice) / row.TargetPrice) * 100m
                     : null;
 
                 Alerts.Add(new AlertItem(
@@ -165,10 +199,10 @@ public sealed partial class AlertsViewModel : PageViewModel
                     row.IsActive,
                     row.CooldownMinutes,
                     row.LastNotifiedAt,
-                    quote?.Price,
+                    currentPrice,
                     distance,
-                    BrlFormat.Price(row.TargetPrice),
-                    quote is null ? "sem cotação" : BrlFormat.Price(quote.Price),
+                    BrlFormat.Price(row.TargetPrice, currency),
+                    currentPrice is { } current ? BrlFormat.Price(current, currency) : "sem cotação",
                     row.LastNotifiedAt is null
                         ? "nunca avisado"
                         : $"último aviso {BrlFormat.RelativeTime(row.LastNotifiedAt.Value)}"));
@@ -187,9 +221,12 @@ public sealed partial class AlertsViewModel : PageViewModel
                     ? "abaixo de"
                     : "acima de";
 
+                var eventCurrency = alertEvent.TargetDisplayCurrency;
+
                 Events.Add(new AlertEventItem(
                     alertEvent.Ticker.ToUpperInvariant(),
-                    $"{conditionLabel} {BrlFormat.Price(alertEvent.TargetPrice)} · atingiu {BrlFormat.Price(alertEvent.PriceAtTrigger)}",
+                    $"{conditionLabel} {BrlFormat.Price(alertEvent.TargetPrice, eventCurrency)} · " +
+                    $"atingiu {BrlFormat.Price(alertEvent.PriceAtTrigger, eventCurrency)}",
                     alertEvent.Status,
                     string.Equals(alertEvent.Status, "sent", StringComparison.OrdinalIgnoreCase) ? "enviado" : "falhou",
                     BrlFormat.DateTime(alertEvent.CreatedAt),
@@ -248,20 +285,29 @@ public sealed partial class AlertsViewModel : PageViewModel
                 return;
             }
 
+            // A moeda do alvo é a mesma do campo: cripto segue Configurações,
+            // B3 fica em reais. Gravar a moeda junto evita que "BTC acima de
+            // 90.000" vire reais sem ninguém perceber.
+            var targetCurrency = _preference.ForAsset(assetType);
+
             await _alerts
                 .CreateAsync(
-                    asset.Ticker,
-                    assetType,
-                    asset.CryptoId,
-                    AlertEvaluator.NormalizeCondition(SelectedCondition.Value),
-                    targetPrice,
-                    SelectedCooldown.Minutes,
+                    new NewAlert(
+                        asset.Ticker,
+                        assetType,
+                        asset.CryptoId,
+                        AlertEvaluator.NormalizeCondition(SelectedCondition.Value),
+                        targetPrice,
+                        targetCurrency,
+                        SelectedCooldown.Minutes),
                     CancellationToken.None)
                 .ConfigureAwait(true);
 
             FormSucceeded = true;
             FormMessage =
-                $"Alerta criado para {asset.Ticker}: avisamos quando {AlertEvaluator.DescribeCondition(SelectedCondition.Value)} {BrlFormat.Price(targetPrice)}.";
+                $"Alerta criado para {asset.Ticker}: avisamos quando " +
+                $"{AlertEvaluator.DescribeCondition(SelectedCondition.Value)} " +
+                $"{BrlFormat.Price(targetPrice, targetCurrency)}.";
 
             NewTicker = string.Empty;
             NewTargetPrice = string.Empty;

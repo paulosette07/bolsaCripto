@@ -1,5 +1,6 @@
 using BolsaMonitor.Core.Data;
 using BolsaMonitor.Core.Email;
+using BolsaMonitor.Core.Formatting;
 using BolsaMonitor.Core.Market;
 using BolsaMonitor.Core.Models;
 
@@ -25,17 +26,20 @@ public sealed class AlertMonitor : IAlertRunner
 {
     private readonly IAlertRepository _alerts;
     private readonly IMarketService _market;
+    private readonly IUsdRateService _rates;
     private readonly EmailDispatcher _email;
     private readonly ISessionService _session;
 
     public AlertMonitor(
         IAlertRepository alerts,
         IMarketService market,
+        IUsdRateService rates,
         EmailDispatcher email,
         ISessionService session)
     {
         _alerts = alerts;
         _market = market;
+        _rates = rates;
         _email = email;
         _session = session;
     }
@@ -60,6 +64,13 @@ public sealed class AlertMonitor : IAlertRunner
             .GetQuoteMapAsync(activeAlerts.Select(alert => alert.ToAssetRef()), cancellationToken)
             .ConfigureAwait(false);
 
+        // Um câmbio só atende todos os alertas em dólar desta rodada. Sem ele,
+        // esses alertas são pulados (nunca comparados em moeda errada).
+        var needsUsd = activeAlerts.Any(alert => alert.TargetDisplayCurrency == DisplayCurrency.Usd);
+        var usdBrl = needsUsd
+            ? (await _rates.GetAsync(cancellationToken).ConfigureAwait(false))?.Rate
+            : null;
+
         var now = DateTimeOffset.UtcNow;
         var triggered = 0;
         var sent = 0;
@@ -78,9 +89,22 @@ public sealed class AlertMonitor : IAlertRunner
                 continue;
             }
 
-            await _alerts.RecordCheckedPriceAsync(alert.Id, quote.Price, cancellationToken).ConfigureAwait(false);
+            // Preço na moeda do alvo: é o que faz "BTC acima de US$ 90.000"
+            // valer em dólar mesmo que a cotação venha em reais.
+            var priceInTarget = MoneyConverter.ConvertFromCode(
+                quote.Price,
+                quote.Currency,
+                alert.TargetDisplayCurrency,
+                usdBrl);
 
-            if (!AlertEvaluator.IsConditionMet(alert.Condition, alert.TargetPrice, quote.Price))
+            if (priceInTarget is not { } currentPrice)
+            {
+                continue;
+            }
+
+            await _alerts.RecordCheckedPriceAsync(alert.Id, currentPrice, cancellationToken).ConfigureAwait(false);
+
+            if (!AlertEvaluator.IsConditionMet(alert.Condition, alert.TargetPrice, currentPrice))
             {
                 continue;
             }
@@ -101,7 +125,7 @@ public sealed class AlertMonitor : IAlertRunner
                 continue;
             }
 
-            var message = AlertEmailBuilder.Build(recipient, alert, quote.Price, _session.FullName);
+            var message = AlertEmailBuilder.Build(recipient, alert, currentPrice, _session.FullName);
             var result = await _email.SendAsync(message, cancellationToken).ConfigureAwait(false);
 
             if (result.Success)
@@ -127,7 +151,8 @@ public sealed class AlertMonitor : IAlertRunner
                     AssetType = alert.AssetType,
                     Condition = alert.Condition,
                     TargetPrice = alert.TargetPrice,
-                    PriceAtTrigger = quote.Price,
+                    TargetCurrency = alert.TargetCurrency,
+                    PriceAtTrigger = currentPrice,
                     SentVia = "desktop",
                     Provider = result.Provider,
                     Status = result.Success ? "sent" : "failed",

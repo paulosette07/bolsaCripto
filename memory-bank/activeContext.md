@@ -1,22 +1,51 @@
 # Active Context — Bolsa Monitor
 
-**Last updated:** 2026-12-02
-**State of the tree:** `main` at `35a6696` — the 1.5.0 commit. Released as
-**`v1.5.0`** — tag at `35a6696`, GitHub Release `467178611` with
-`BolsaMonitor-win-x64-1.5.0.zip` (78.89 MB, 528 entries, `state=uploaded`). No
-web deploy: no file under `web/` changed, so production keeps the 1.4.0 build
-(all the endpoints 1.5.0 calls have existed since 1.3.3/1.4.0). Working tree
-clean after the documentation update that follows.
+**Last updated:** 2026-12-04
+**State of the tree:** `main` at the 1.6.0 commit, released as **`v1.6.0`** with
+`BolsaMonitor-win-x64-1.6.0.zip`. **The web was deployed by hand** right after
+the gates (`cd web; vercel --prod --yes` → `Ready in 31s`,
+`https://bolsa-monitor.vercel.app`), because every fix in this release has a web
+half: the confirmation e-mail, the alert currency, the FX cache header and the
+new warning banner.
 
 ## Current focus
 
-Nothing is in flight. **1.5.0 closed the last cadence gap**: the desktop now
-rereads the open screen and the FX ticker every 5 minutes on its own, the same
-rhythm the web has had since 1.2.0 — silently, without discarding a half-typed
-form, an open edit panel or the chart range.
+**1.6.0 fechou quatro defeitos relatados pelo usuário**, todos com a mesma
+raiz: um valor monetário atravessando uma camada que não sabia em que moeda ele
+estava.
 
-Next step is whatever the user asks for; the backlog below is candidate work
-derived from reading the code, not a decision already taken.
+| Sintoma | Causa | Correção |
+| --- | --- | --- |
+| Link do e-mail de confirmação abria `localhost` | o GoTrue monta o link com o *Site URL* do painel e descarta o `emailRedirectTo` fora da allow-list | o app gera o token (`generateLink`) e manda o próprio e-mail, com o link montado do request → `/auth/confirm` |
+| BTC no Painel em reais com a cripto em dólar | `DashboardViewModel` pedia a cotação sem `currency` e formatava com `BrlFormat.Price(x)` | destaque, watchlist e posições pedem e formatam na moeda da preferência |
+| Alerta de cripto só em reais | `price_alerts` não tinha moeda; o motor comparava BRL com BRL | coluna `target_currency` (migração 0003) + conversão pelo câmbio antes de comparar |
+| Dólar do rodapé congelado | cache de 5 min na CDN somado ao cache de 5 min do app | `s-maxage=60` na rota e cache local de 1 min contado do relógio local |
+
+Gates: `tsc --noEmit`, `eslint .`, `next build` limpos; `dotnet test` **119/119**
+(4 novos em `MoneyConverterTests`, contrato do alerta atualizado).
+
+## Bloqueios de configuração (ação do usuário, não do código)
+
+1. **Provedor de e-mail ausente na Vercel.** `vercel env ls` lista só
+   `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `EMAIL_PROVIDER`,
+   `NEXT_PUBLIC_SITE_URL` e as duas `NEXT_PUBLIC_SUPABASE_*`. **Não existe
+   `RESEND_API_KEY` nem o trio SMTP**, então `isEmailConfigured()` é `false` em
+   produção: comprovado no log —
+   `[signup] confirmação pelo app indisponível: Credenciais de e-mail ou de
+   administração ausentes.` — e o motor de alertas grava todo disparo como
+   `failed`. A tela `/alertas` agora mostra esse aviso. Com uma chave Resend o
+   link passa a sair no domínio certo **sem** tocar no painel do Supabase.
+2. **Site URL / Redirect URLs do Supabase** seguem em `localhost`. Enquanto isso
+   não mudar, o fallback (usado justamente quando falta a chave acima) continua
+   mandando link para a máquina do usuário.
+3. **Migração `0003_alert_currency.sql` não aplicada** — sem `supabase` CLI, PAT
+   ou string de conexão nesta máquina. O código tolera a ausência (grava sem a
+   coluna, lê `BRL`), mas alerta em dólar só funciona depois dela.
+
+Cadastro verificado em produção: `POST /api/app/auth/sign-in` com a conta de
+teste (`paulosette07+teste1600@gmail.com`) responde **401**
+`emailNotConfirmed` — o usuário foi criado; falta só o e-mail sair pelo canal
+certo.
 
 ### How 1.4.0 went out (so the next release can copy it)
 
@@ -156,9 +185,10 @@ window appears, closing it exits the process.
    consistency.
 2. Does the GitHub Actions workflow still need to exist alongside the Vercel
    cron, or is it redundancy kept on purpose (`web/.github/workflows/alerts-cron.yml`)?
-3. Test count is documented as **115** in `RELEASE_NOTES.md` and the
-   `memory-bank` docs (it was 102 up to 1.3.3). Re-run `dotnet test` and update
-   every occurrence whenever a test is added.
+3. Test count is **119** since 1.6.0 (`MoneyConverterTests` added 4 cases; the
+   alert contract test was rewritten). Re-run `dotnet test` and update every
+   occurrence whenever a test is added — `RELEASE_NOTES.md` and the `progress.md`
+   table still cite 115 for 1.4.0/1.5.0, which is correct for those versions.
 
 ## Known issues / debt
 

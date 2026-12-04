@@ -18,8 +18,12 @@ public static class AlertEmailBuilder
     {
         var ticker = Encode(alert.Ticker.ToUpperInvariant());
         var isAbove = string.Equals(alert.Condition, "above", StringComparison.OrdinalIgnoreCase);
-        var target = BrlFormat.Price(alert.TargetPrice);
-        var price = BrlFormat.Price(currentPrice);
+
+        // Alvo e cotação na moeda do alerta: "US$ 90.000,00" precisa chegar ao
+        // e-mail como dólar, não como o mesmo número em reais.
+        var currency = alert.TargetDisplayCurrency;
+        var target = BrlFormat.Price(alert.TargetPrice, currency);
+        var price = BrlFormat.Price(currentPrice, currency);
         var greeting = string.IsNullOrWhiteSpace(userName) ? "Olá" : $"Olá, {Encode(userName!)}";
         var conditionText = isAbove ? "subiu acima de" : "caiu abaixo de";
         var accent = isAbove ? "#10B981" : "#EF4444";

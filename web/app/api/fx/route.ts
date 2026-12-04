@@ -11,24 +11,27 @@ import { toFxSnapshot } from '@/lib/market/fx-snapshot';
  * qualquer cliente (a faixa fixa do topo, o app Windows antes mesmo do login)
  * precisa para exibir o número. Nada de dado de usuário aqui.
  *
- * Cadência de 5 minutos, a mesma do refresh das telas: o route é cacheado por
- * `revalidate` e a chamada ao BCB usa o mesmo TTL, então um pico de acessos não
- * vira uma rajada de requisições ao Banco Central.
+ * A resposta fica 1 minuto no CDN (`s-maxage`), bem abaixo da cadência de 5
+ * minutos dos clientes. Antes era `s-maxage=240` com `stale-while-revalidate=300`:
+ * como a faixa do desktop também guardava 5 minutos, a rodada automática podia
+ * receber exatamente a cópia anterior e o número parecia congelado. O consumo no
+ * Banco Central continua protegido — é o `fetch` do BCB que carrega o cache de 4
+ * minutos, não a resposta HTTP.
  *
  * Falha das duas fontes responde 200 com `rate: null` — o cliente mostra "—"
  * em vez de tratar como erro de tela.
  */
 
-export const revalidate = 240;
+export const revalidate = 60;
 
 export async function GET() {
   const snapshot = toFxSnapshot(await getUsdBrlRate());
 
   return NextResponse.json(snapshot, {
     headers: {
-      // CDN da Vercel: 4 min de cache fresco, 5 min tolerando conteúdo velho
-      // enquanto a revalidação acontece em background.
-      'cache-control': 'public, max-age=60, s-maxage=240, stale-while-revalidate=300'
+      // CDN da Vercel: 30 s no browser, 60 s no edge e no máximo 1 min de
+      // conteúdo velho enquanto revalida — sempre menos que a próxima rodada.
+      'cache-control': 'public, max-age=30, s-maxage=60, stale-while-revalidate=60'
     }
   });
 }

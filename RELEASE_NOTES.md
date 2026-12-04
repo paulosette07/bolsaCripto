@@ -1,3 +1,69 @@
+# Versão 1.6.0 — link de confirmação no domínio certo, cripto na sua moeda e dólar sempre fresco
+
+## O que muda para quem usa
+
+### 1. O link do e-mail de confirmação abre o site, não a sua máquina
+
+Antes o Supabase montava o link com o *Site URL* do painel — `http://localhost:3000` em um projeto
+criado para desenvolvimento. Em produção o e-mail chegava com um link que abria a própria máquina
+do usuário e o cadastro nunca era confirmado.
+
+Agora o próprio app gera o token (`generateLink`) e envia o e-mail pelo mesmo provedor dos alertas,
+com o link montado a partir do **domínio do request** e apontando para `/auth/confirm`. O *Site URL*
+do painel deixou de influenciar o cadastro.
+
+### 2. O Bitcoin no Painel segue a moeda escolhida
+
+O ativo em destaque e a lista "Mercado agora" pediam a cotação **sempre em reais**, então BTC
+aparecia em R$ mesmo com a cripto configurada em dólar. Os três pontos passaram a pedir a moeda da
+preferência: destaque, lista lateral e as posições da carteira (que já estavam certas).
+
+### 3. Alerta de cripto na moeda que você digita
+
+O preço-alvo era sempre lido como reais. Com a cripto em dólar, "BTC acima de 90.000" virava
+R$ 90.000 — e o aviso nunca disparava.
+
+Agora o alerta guarda a **moeda do alvo** (migração `0003_alert_currency.sql`) e o motor de
+verificação converte a cotação para essa moeda antes de comparar. A tela mostra o campo como
+"Preço-alvo (US$)" quando a cripto está em dólar, e o e-mail de alerta sai com o símbolo certo.
+Ação e FII continuam sempre em reais, porque é onde o papel é negociado.
+
+Sem câmbio disponível, o alerta em dólar é **pulado** naquela rodada — nunca comparado com um
+número em reais.
+
+### 4. A faixa do dólar no rodapé atualiza de verdade a cada 5 minutos
+
+Dois caches de 5 minutos se somavam: a resposta de `/api/fx` (CDN) e o cache do app. A rodada
+automática podia receber exatamente a cópia anterior, e o valor parecia congelado.
+
+A resposta agora fica 1 minuto no CDN e o app guarda 1 minuto — bem abaixo da cadência de 5
+minutos do rodapé. O consumo no Banco Central continua protegido pelo cache do `fetch` (4 minutos).
+
+## O que **não** muda (de propósito)
+
+- B3 em reais, cripto na preferência; nada é somado entre moedas.
+- `avg_price` continua gravado em reais.
+- Sem taxa de câmbio, nada é convertido — mostra "—" em vez de inventar número.
+- O e-mail de confirmação continua saindo do mesmo remetente dos alertas.
+
+## Migração necessária
+
+```
+web/supabase/migrations/0003_alert_currency.sql
+```
+
+Idempotente, adiciona `target_currency` em `price_alerts` e em `alert_events` com default `BRL`.
+Alertas antigos continuam com o mesmo significado (estavam em reais). O código tolera o banco sem
+a coluna: grava em reais em vez de recusar o alerta — mas o recurso só funciona depois da migração.
+
+## Verificação
+
+- `npx tsc --noEmit`, `npm run lint`, `npm run build`: limpos, `/api/fx` com `revalidate = 60`.
+- `dotnet test`: **119/119** (4 novos em `MoneyConverterTests`, contrato do alerta atualizado).
+- Desktop compilado (1.6.0) e exercitado em `--demo`.
+
+---
+
 # Versão 1.5.0 — o app Windows passou a atualizar sozinho a cada 5 minutos
 
 ## O que muda para quem usa

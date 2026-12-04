@@ -21,6 +21,16 @@ import type { PriceAlertRow } from '@/lib/types/database';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+/**
+ * `true` quando o banco ainda não conhece a coluna `target_currency`
+ * (migração 0003 não aplicada). A mensagem do PostgREST cita o nome da coluna.
+ */
+function isMissingCurrencyColumn(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : '';
+
+  return message.includes('target_currency');
+}
+
 export async function GET(request: Request) {
   const session = await getSessionFromBearer(request);
 
@@ -55,26 +65,48 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          'Envie { ticker, assetType, cryptoId, condition: "above" | "below", targetPrice, cooldownMinutes }.'
+          'Envie { ticker, assetType, cryptoId, condition: "above" | "below", targetPrice, targetCurrency, cooldownMinutes }.'
       },
       { status: 400 }
     );
   }
 
+  const body = {
+    user_id: session.id,
+    ticker: alert.ticker,
+    asset_type: alert.assetType,
+    crypto_id: alert.cryptoId,
+    condition: alert.condition,
+    target_price: alert.targetPrice,
+    target_currency: alert.targetCurrency,
+    cooldown_minutes: alert.cooldownMinutes,
+    is_active: true
+  };
+
   try {
-    const rows = await userRest<PriceAlertRow[]>(session.token, 'price_alerts', {
-      method: 'POST',
-      body: {
-        user_id: session.id,
-        ticker: alert.ticker,
-        asset_type: alert.assetType,
-        crypto_id: alert.cryptoId,
-        condition: alert.condition,
-        target_price: alert.targetPrice,
-        cooldown_minutes: alert.cooldownMinutes,
-        is_active: true
+    let rows: PriceAlertRow[];
+
+    try {
+      rows = await userRest<PriceAlertRow[]>(session.token, 'price_alerts', {
+        method: 'POST',
+        body
+      });
+    } catch (insertError) {
+      // Banco sem a migração 0003: grava sem a moeda (o valor fica em reais,
+      // como era antes) em vez de recusar o alerta do usuário.
+      if (!isMissingCurrencyColumn(insertError)) {
+        throw insertError;
       }
-    });
+
+      const legacyBody: Record<string, unknown> = { ...body };
+
+      delete legacyBody.target_currency;
+
+      rows = await userRest<PriceAlertRow[]>(session.token, 'price_alerts', {
+        method: 'POST',
+        body: legacyBody
+      });
+    }
 
     const created = rows?.[0];
 

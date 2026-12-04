@@ -6,6 +6,8 @@
  * Se o SQL mudar, este arquivo precisa mudar junto.
  */
 
+import type { Currency } from '@/lib/market/types';
+
 export type Json =
   | string
   | number
@@ -64,7 +66,10 @@ export type PriceAlertRow = {
   asset_type: AssetType;
   crypto_id: string | null;
   condition: AlertCondition;
+  /** Valor do alvo na moeda indicada em `target_currency` (migração 0003). */
   target_price: string;
+  /** Moeda em que o alvo foi digitado: `BRL` para B3, preferência para cripto. */
+  target_currency: Currency;
   is_active: boolean;
   cooldown_minutes: number;
   last_notified_at: string | null;
@@ -81,6 +86,8 @@ export type AlertEventRow = {
   asset_type: AssetType;
   condition: AlertCondition;
   target_price: string;
+  /** Moeda do alvo e de `price_at_trigger` (migração 0003). */
+  target_currency: Currency;
   price_at_trigger: string;
   sent_via: AlertSentVia;
   provider: string | null;
@@ -174,6 +181,7 @@ export interface Database {
           crypto_id?: string | null;
           condition: AlertCondition;
           target_price: number | string;
+          target_currency?: Currency;
           is_active?: boolean;
           cooldown_minutes?: number;
           last_notified_at?: string | null;
@@ -187,6 +195,7 @@ export interface Database {
           crypto_id?: string | null;
           condition?: AlertCondition;
           target_price?: number | string;
+          target_currency?: Currency;
           is_active?: boolean;
           cooldown_minutes?: number;
           last_notified_at?: string | null;
@@ -205,6 +214,7 @@ export interface Database {
           asset_type: AssetType;
           condition: AlertCondition;
           target_price: number | string;
+          target_currency?: Currency;
           price_at_trigger: number | string;
           sent_via?: AlertSentVia;
           provider?: string | null;

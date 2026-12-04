@@ -56,12 +56,7 @@ public sealed class AlertRepository : IAlertRepository
     }
 
     public async Task<PriceAlertRow> CreateAsync(
-        string ticker,
-        AssetType assetType,
-        string? cryptoId,
-        string condition,
-        decimal targetPrice,
-        int cooldownMinutes,
+        NewAlert alert,
         CancellationToken cancellationToken = default)
     {
         var userId = RequireUserId();
@@ -70,12 +65,13 @@ public sealed class AlertRepository : IAlertRepository
         var row = new PriceAlertRow
         {
             UserId = userId,
-            Ticker = ticker.Trim().ToUpperInvariant(),
-            AssetType = assetType.ToDbValue(),
-            CryptoId = cryptoId,
-            Condition = condition,
-            TargetPrice = targetPrice,
-            CooldownMinutes = cooldownMinutes,
+            Ticker = alert.Ticker.Trim().ToUpperInvariant(),
+            AssetType = alert.AssetType.ToDbValue(),
+            CryptoId = alert.CryptoId,
+            Condition = alert.Condition,
+            TargetPrice = alert.TargetPrice,
+            TargetCurrency = alert.TargetCurrency.ToCode(),
+            CooldownMinutes = alert.CooldownMinutes,
             IsActive = true,
             CreatedAt = now,
             UpdatedAt = now

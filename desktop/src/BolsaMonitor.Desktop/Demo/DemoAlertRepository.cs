@@ -15,9 +15,9 @@ public sealed class DemoAlertRepository : IAlertRepository
 
     private readonly List<PriceAlertRow> _alerts = new()
     {
-        Alert("PETR4", "stock", null, "above", 40m, 60, notifiedHoursAgo: null),
-        Alert("VALE3", "stock", null, "below", 60m, 240, notifiedHoursAgo: 30),
-        Alert("BTC", "crypto", "bitcoin", "above", 600000m, 1440, notifiedHoursAgo: 6)
+        Alert("PETR4", "stock", null, "above", 40m, "BRL", 60, notifiedHoursAgo: null),
+        Alert("VALE3", "stock", null, "below", 60m, "BRL", 240, notifiedHoursAgo: 30),
+        Alert("BTC", "crypto", "bitcoin", "above", 600000m, "BRL", 1440, notifiedHoursAgo: 6)
     };
 
     private readonly List<AlertEventRow> _events = new()
@@ -34,16 +34,17 @@ public sealed class DemoAlertRepository : IAlertRepository
     public Task<IReadOnlyList<PriceAlertRow>> ListActiveAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<PriceAlertRow>>(_alerts.Where(row => row.IsActive).ToList());
 
-    public Task<PriceAlertRow> CreateAsync(
-        string ticker,
-        AssetType assetType,
-        string? cryptoId,
-        string condition,
-        decimal targetPrice,
-        int cooldownMinutes,
-        CancellationToken cancellationToken = default)
+    public Task<PriceAlertRow> CreateAsync(NewAlert alert, CancellationToken cancellationToken = default)
     {
-        var row = Alert(ticker, assetType.ToDbValue(), cryptoId, condition, targetPrice, cooldownMinutes, null);
+        var row = Alert(
+            alert.Ticker,
+            alert.AssetType.ToDbValue(),
+            alert.CryptoId,
+            alert.Condition,
+            alert.TargetPrice,
+            alert.TargetCurrency.ToCode(),
+            alert.CooldownMinutes,
+            notifiedHoursAgo: null);
 
         _alerts.Insert(0, row);
 
@@ -126,6 +127,7 @@ public sealed class DemoAlertRepository : IAlertRepository
         string? cryptoId,
         string condition,
         decimal targetPrice,
+        string targetCurrency,
         int cooldownMinutes,
         int? notifiedHoursAgo) =>
         new()
@@ -137,6 +139,7 @@ public sealed class DemoAlertRepository : IAlertRepository
             CryptoId = cryptoId,
             Condition = condition,
             TargetPrice = targetPrice,
+            TargetCurrency = targetCurrency,
             CooldownMinutes = cooldownMinutes,
             IsActive = true,
             LastNotifiedAt = notifiedHoursAgo is null

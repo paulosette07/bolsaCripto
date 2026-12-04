@@ -1,5 +1,5 @@
-import { isAssetType } from '@/lib/market/types';
-import type { AssetRef } from '@/lib/market/types';
+import { currencyForAsset, isAssetType, parseCurrency } from '@/lib/market/types';
+import type { AssetRef, Currency } from '@/lib/market/types';
 import type { AlertCondition } from '@/lib/types/database';
 
 /**
@@ -123,6 +123,11 @@ export function parseAssetPayload(payload: unknown): AssetRef | null {
 export interface AlertInput extends AssetRef {
   condition: AlertCondition;
   targetPrice: number;
+  /**
+   * Moeda do preço-alvo. Cripto pode estar em dólar (preferência do usuário);
+   * ação e FII são sempre em reais, então o valor é normalizado aqui.
+   */
+  targetCurrency: Currency;
   cooldownMinutes: number;
 }
 
@@ -134,9 +139,10 @@ export function parseAlertPayload(payload: unknown): AlertInput | null {
     return null;
   }
 
-  const { condition, targetPrice, cooldownMinutes } = payload as {
+  const { condition, targetPrice, targetCurrency, cooldownMinutes } = payload as {
     condition?: unknown;
     targetPrice?: unknown;
+    targetCurrency?: unknown;
     cooldownMinutes?: unknown;
   };
 
@@ -160,6 +166,7 @@ export function parseAlertPayload(payload: unknown): AlertInput | null {
     ...asset,
     condition,
     targetPrice: price,
+    targetCurrency: currencyForAsset(asset.assetType, parseCurrency(targetCurrency)),
     cooldownMinutes: Math.round(cooldown)
   };
 }

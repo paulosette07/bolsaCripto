@@ -2,11 +2,10 @@ import 'server-only';
 
 import nodemailer from 'nodemailer';
 
-import { renderAlertEmail } from './template';
-import type { AlertEmailPayload, SendEmailResult } from './types';
+import type { OutgoingEmail, SendEmailResult } from './types';
 
 /**
- * Provedor SMTP (Nodemailer).
+ * Provedor SMTP (Nodemailer) — entrega um e-mail já renderizado.
  *
  * Funciona com Gmail usando "senha de app" — sem domínio próprio e podendo
  * entregar para qualquer destinatário desde o primeiro dia. É o caminho mais
@@ -20,7 +19,7 @@ function readPort(value: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-export async function sendWithSmtp(payload: AlertEmailPayload): Promise<SendEmailResult> {
+export async function sendWithSmtp(email: OutgoingEmail): Promise<SendEmailResult> {
   const host = process.env.SMTP_HOST?.trim();
   const user = process.env.SMTP_USER?.trim();
   const pass = process.env.SMTP_PASS;
@@ -42,14 +41,12 @@ export async function sendWithSmtp(payload: AlertEmailPayload): Promise<SendEmai
     auth: { user, pass }
   });
 
-  const { subject, html, text } = renderAlertEmail(payload);
-
   const info = await transporter.sendMail({
     from,
-    to: payload.to,
-    subject,
-    html,
-    text
+    to: email.to,
+    subject: email.subject,
+    html: email.html,
+    text: email.text
   });
 
   return { provider: 'smtp', messageId: info.messageId ?? null };

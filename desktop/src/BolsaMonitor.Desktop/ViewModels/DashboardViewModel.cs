@@ -232,14 +232,18 @@ public sealed partial class DashboardViewModel : PageViewModel
 
             foreach (var alert in alerts.Where(alert => alert.IsActive).Take(4))
             {
+                // Alvo e último preço na moeda do próprio alerta — cripto pode
+                // estar em dólar mesmo com a carteira em reais.
+                var alertCurrency = alert.TargetDisplayCurrency;
+
                 ActiveAlerts.Add(new ActiveAlertItem(
                     alert.Ticker.ToUpperInvariant(),
                     string.Equals(alert.Condition, BolsaMonitor.Core.Alerts.AlertEvaluator.Below, StringComparison.OrdinalIgnoreCase)
                         ? "abaixo de"
                         : "acima de",
-                    BrlFormat.Price(alert.TargetPrice),
+                    BrlFormat.Price(alert.TargetPrice, alertCurrency),
                     alert.LastCheckedPrice is { } checkedPrice
-                        ? $"último: {BrlFormat.Price(checkedPrice)}"
+                        ? $"último: {BrlFormat.Price(checkedPrice, alertCurrency)}"
                         : "aguardando verificação"));
             }
 
@@ -404,23 +408,39 @@ public sealed partial class DashboardViewModel : PageViewModel
         FeaturedTicker = asset.Ticker;
         FeaturedRange = "1 mês";
 
+        // O destaque pode ser cripto: aí a moeda é a de Configurações. Antes o
+        // preço era sempre pedido em reais e o card mostrava BTC em R$ mesmo com
+        // a preferência em dólar.
+        var currency = _preference.ForAsset(asset.AssetType);
+
         var resolved = await _market.ResolveAssetAsync(asset, cancellationToken).ConfigureAwait(true);
-        var quote = await _market.GetSingleQuoteAsync(resolved, cancellationToken).ConfigureAwait(true);
+        var quote = await _market
+            .GetSingleQuoteAsync(resolved, currency, cancellationToken)
+            .ConfigureAwait(true);
 
         if (quote is not null)
         {
             FeaturedName = quote.Name;
-            FeaturedPriceText = BrlFormat.Price(quote.Price);
+            FeaturedPriceText = BrlFormat.Price(
+                quote.Price,
+                DisplayCurrencyExtensions.FromCode(quote.Currency));
             FeaturedChangePercent = quote.ChangePercent;
         }
 
-        var history = await _market.GetHistoryAsync(resolved, MarketRange.OneMonth, cancellationToken).ConfigureAwait(true);
+        var history = await _market
+            .GetHistoryAsync(resolved, MarketRange.OneMonth, currency, cancellationToken)
+            .ConfigureAwait(true);
+
         ApplyChart(history.Points, quote?.ChangePercent ?? 0m);
     }
 
     private async Task LoadWatchlistAsync(CancellationToken cancellationToken)
     {
-        var quotes = await _market.GetQuoteMapAsync(Watchlist, cancellationToken).ConfigureAwait(true);
+        // A lista é mista: o servidor devolve ação em reais (sempre) e cripto na
+        // moeda pedida. Uma chamada só, com a preferência aplicada à cripto.
+        var quotes = await _market
+            .GetQuoteMapAsync(Watchlist, _preference.Currency, cancellationToken)
+            .ConfigureAwait(true);
 
         WatchlistItems.Clear();
 
@@ -428,7 +448,16 @@ public sealed partial class DashboardViewModel : PageViewModel
         {
             if (quotes.TryGetValue(asset.Key, out var quote))
             {
-                WatchlistItems.Add(new WatchlistItem(asset.Ticker, quote.Name, quote.Price, quote.ChangePercent, quote.AssetType));
+                var currency = DisplayCurrencyExtensions.FromCode(quote.Currency);
+
+                WatchlistItems.Add(new WatchlistItem(
+                    asset.Ticker,
+                    quote.Name,
+                    quote.Price,
+                    quote.ChangePercent,
+                    quote.AssetType,
+                    currency,
+                    BrlFormat.Price(quote.Price, currency)));
             }
         }
     }
@@ -443,7 +472,14 @@ public sealed partial class DashboardViewModel : PageViewModel
 }
 
 /// <summary>Linha da lista de atalhos de mercado.</summary>
-public sealed record WatchlistItem(string Ticker, string Name, decimal Price, decimal ChangePercent, AssetType AssetType);
+public sealed record WatchlistItem(
+    string Ticker,
+    string Name,
+    decimal Price,
+    decimal ChangePercent,
+    AssetType AssetType,
+    DisplayCurrency Currency,
+    string PriceText);
 
 /// <summary>Alerta ativo resumido no Painel.</summary>
 public sealed record ActiveAlertItem(string Ticker, string ConditionLabel, string TargetText, string LastCheckedText);

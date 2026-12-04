@@ -40,15 +40,10 @@ public sealed class ApiAlertRepository : IAlertRepository
     }
 
     public async Task<PriceAlertRow> CreateAsync(
-        string ticker,
-        AssetType assetType,
-        string? cryptoId,
-        string condition,
-        decimal targetPrice,
-        int cooldownMinutes,
+        NewAlert alert,
         CancellationToken cancellationToken = default)
     {
-        var body = RowsJson.BuildAlertBody(ticker, assetType, cryptoId, condition, targetPrice, cooldownMinutes);
+        var body = RowsJson.BuildAlertBody(alert);
         var json = await _client.PostAsync(Path, body, cancellationToken).ConfigureAwait(false);
 
         return RowsJson.ParseSavedAlert(json);

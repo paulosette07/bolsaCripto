@@ -10,17 +10,23 @@ namespace BolsaMonitor.Core.Api;
 /// de login, antes de existir sessão. O servidor é quem fala com o BCB, então
 /// o desktop não precisa saber a URL do Banco Central.
 ///
-/// Cache de 5 minutos, igual à faixa da web: é a mesma informação e não faz
-/// sentido consultar mais vezes do que ela muda.
+/// **Cache curto, de 1 minuto, contado do relógio local.** Antes eram 5 minutos
+/// medidos pelo `fetchedAt` do servidor — o mesmo intervalo do timer do rodapé,
+/// o que na prática podia devolver a cópia anterior em toda rodada (o servidor
+/// tem cache próprio de CDN, então o `fetchedAt` recebido já chegava velho): a
+/// faixa ficava congelada. Agora cada rodada de 5 minutos sempre busca de novo, e
+/// o cache só protege contra chamadas repetidas dentro do mesmo minuto (login +
+/// shell, por exemplo).
 /// </summary>
 public sealed class ApiUsdRateService : IUsdRateService
 {
-    private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(1);
 
     private readonly ApiClient _api;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     private UsdRateSnapshot? _cached;
+    private DateTimeOffset _cachedAt;
 
     public ApiUsdRateService(ApiClient api)
     {
@@ -51,6 +57,7 @@ public sealed class ApiUsdRateService : IUsdRateService
             var snapshot = ApiJson.ParseFx(json);
 
             _cached = snapshot;
+            _cachedAt = DateTimeOffset.UtcNow;
 
             return snapshot;
         }
@@ -61,7 +68,5 @@ public sealed class ApiUsdRateService : IUsdRateService
     }
 
     private UsdRateSnapshot? ReadCache() =>
-        _cached is not null && DateTimeOffset.UtcNow - _cached.FetchedAt < CacheLifetime
-            ? _cached
-            : null;
+        _cached is not null && DateTimeOffset.UtcNow - _cachedAt < CacheLifetime ? _cached : null;
 }

@@ -99,6 +99,16 @@ public sealed class PriceAlertRow : BaseModel
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     public decimal TargetPrice { get; set; }
 
+    /// <summary>
+    /// Moeda do preço-alvo (`BRL`/`USD`, coluna da migração 0003). Cripto segue
+    /// a preferência do usuário; ação e FII são sempre em reais.
+    /// </summary>
+    [Column("target_currency")]
+    public string TargetCurrency { get; set; } = "BRL";
+
+    /// <summary>Moeda do alvo já tipada, para formatar e converter.</summary>
+    public DisplayCurrency TargetDisplayCurrency => DisplayCurrencyExtensions.FromCode(TargetCurrency);
+
     [Column("is_active")]
     public bool IsActive { get; set; } = true;
 
@@ -146,6 +156,12 @@ public sealed class AlertEventRow : BaseModel
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     public decimal TargetPrice { get; set; }
 
+    /// <summary>Moeda do alvo e de <see cref="PriceAtTrigger"/> (migração 0003).</summary>
+    [Column("target_currency")]
+    public string TargetCurrency { get; set; } = "BRL";
+
+    public DisplayCurrency TargetDisplayCurrency => DisplayCurrencyExtensions.FromCode(TargetCurrency);
+
     [Column("price_at_trigger")]
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     public decimal PriceAtTrigger { get; set; }
@@ -165,6 +181,23 @@ public sealed class AlertEventRow : BaseModel
     [Column("created_at")]
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+/// <summary>
+/// Pedido de criação de alerta.
+///
+/// Existe como record em vez de uma fila de parâmetros porque a moeda do alvo
+/// (`TargetCurrency`) é parte do significado do número: "BTC acima de 90.000"
+/// só quer dizer alguma coisa junto com "em dólares". Passar isso posicionalmente
+/// junto de seis outros campos convidava a trocar a ordem.
+/// </summary>
+public sealed record NewAlert(
+    string Ticker,
+    AssetType AssetType,
+    string? CryptoId,
+    string Condition,
+    decimal TargetPrice,
+    DisplayCurrency TargetCurrency,
+    int CooldownMinutes);
 
 [Table("profiles")]
 public sealed class ProfileRow : BaseModel

@@ -34,7 +34,8 @@ export function renderAlertEmail(payload: AlertEmailPayload): RenderedEmail {
   const accent = payload.condition === 'above' ? COLORS.up : COLORS.down;
   const direction = payload.condition === 'above' ? 'Alta' : 'Baixa';
   const subject = `${payload.ticker} ${conditionLabel(payload)} ${formatCurrency(
-    payload.targetPrice
+    payload.targetPrice,
+    payload.currency
   )} · Bolsa Monitor`;
 
   const assetLabel = payload.assetName
@@ -93,7 +94,7 @@ export function renderAlertEmail(payload: AlertEmailPayload): RenderedEmail {
                       <p style="margin:0 0 12px;font-family:Arial,sans-serif;font-size:13px;line-height:1.5;color:${COLORS.ink};">
                         O preço <strong style="color:${accent};">${conditionLabel(payload)}</strong>
                         o seu preço-alvo de
-                        <strong style="color:${COLORS.ink};">${formatCurrency(payload.targetPrice)}</strong>.
+                        <strong style="color:${COLORS.ink};">${formatCurrency(payload.targetPrice, payload.currency)}</strong>.
                       </p>
 
                       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -102,7 +103,7 @@ export function renderAlertEmail(payload: AlertEmailPayload): RenderedEmail {
                             Preço no momento
                           </td>
                           <td align="right" style="padding-top:8px;font-family:Arial,sans-serif;font-size:18px;font-weight:bold;color:${COLORS.ink};">
-                            ${formatCurrency(payload.currentPrice)}
+                            ${formatCurrency(payload.currentPrice, payload.currency)}
                           </td>
                         </tr>
                         <tr>
@@ -110,7 +111,7 @@ export function renderAlertEmail(payload: AlertEmailPayload): RenderedEmail {
                             Preço-alvo
                           </td>
                           <td align="right" style="padding-top:6px;font-family:Arial,sans-serif;font-size:13px;color:${COLORS.inkMuted};">
-                            ${formatCurrency(payload.targetPrice)}
+                            ${formatCurrency(payload.targetPrice, payload.currency)}
                           </td>
                         </tr>
                         <tr>
@@ -156,8 +157,8 @@ export function renderAlertEmail(payload: AlertEmailPayload): RenderedEmail {
     `${assetLabel} (${market})`,
     `O preço ${conditionLabel(payload)} o seu preço-alvo.`,
     '',
-    `Preço no momento: ${formatCurrency(payload.currentPrice)}`,
-    `Preço-alvo:       ${formatCurrency(payload.targetPrice)}`,
+    `Preço no momento: ${formatCurrency(payload.currentPrice, payload.currency)}`,
+    `Preço-alvo:       ${formatCurrency(payload.targetPrice, payload.currency)}`,
     `Verificado em:    ${formatDateTime(payload.triggeredAt.toISOString())}`,
     '',
     'O alerta continua ativo e volta a disparar após o intervalo de silêncio.',

@@ -12,14 +12,11 @@ public interface IAlertRepository
 
     Task<IReadOnlyList<PriceAlertRow>> ListActiveAsync(CancellationToken cancellationToken = default);
 
-    Task<PriceAlertRow> CreateAsync(
-        string ticker,
-        AssetType assetType,
-        string? cryptoId,
-        string condition,
-        decimal targetPrice,
-        int cooldownMinutes,
-        CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Cria o alerta. O pedido carrega a moeda do alvo (`NewAlert.TargetCurrency`),
+    /// porque o mesmo número significa coisas diferentes em reais e em dólares.
+    /// </summary>
+    Task<PriceAlertRow> CreateAsync(NewAlert alert, CancellationToken cancellationToken = default);
 
     Task SetActiveAsync(Guid id, bool isActive, CancellationToken cancellationToken = default);
 

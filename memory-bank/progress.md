@@ -26,7 +26,12 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | Vercel cron (`0 13 * * *`) + GitHub Actions workflow | ✅ | `vercel.json`, `.github/workflows/alerts-cron.yml` |
 | Desktop API `/api/app/*` with bearer auth | ✅ | `app/api/app/{quotes,history,search,macro,news,alerts/check}` + `auth/{sign-in,refresh,sign-out}` + `portfolio`, `favorites`, `alerts`, `alerts/events` |
 | Proventos route for the desktop (1.4.0) | ✅ | `app/api/app/dividends/route.ts` — `price` optional so the yield is `null` rather than invented; answers 401 in production |
+| Signup confirmation sent by the app itself (`generateLink` → Resend/SMTP → `/auth/confirm`) | ✅ code / ⛔ blocked on config | `lib/auth/confirmation-email.ts`, `lib/email/*` — needs `RESEND_API_KEY` (or the SMTP trio) in Vercel; falls back to Supabase's mailer otherwise |
+| Alert target currency: crypto in the chosen currency, B3 always BRL | ✅ code / ⛔ migration 0003 pending | `lib/alerts/run.ts`, `app/actions/alerts.ts`, `app/(app)/alertas/page.tsx` |
+| `/api/fx` fresh enough for a 5-minute client (`s-maxage=60`) | ✅ | `app/api/fx/route.ts` |
+| Warning banner when the server has no e-mail provider | ✅ | `app/(app)/alertas/page.tsx` |
 | Migrations `0001_init.sql`, `0002_favorites.sql` | ✅ (applied manually) | `supabase/migrations/` |
+| Migration `0003_alert_currency.sql` | ⛔ not applied — no CLI, PAT or connection string | `supabase/migrations/` |
 
 ## Desktop (`desktop/`)
 
@@ -50,22 +55,26 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | `LEIA-ME.txt` shipped inside the package | ✅ | csproj `<None Include="..\..\LEIA-ME.txt" Link="LEIA-ME.txt">` |
 | Proventos card, Settings screen, portfolio split by group (1.4.0) | ✅ | `Core/Market/DividendCalculator.cs`, `Core/Preferences/*`, `Views/SettingsView.xaml`, `Core/Portfolio/PortfolioCalculator.cs` |
 | Currency preference per account, `%APPDATA%\BolsaMonitor\preferences.json` | ✅ | `Core/Preferences/PreferencesStore.cs` (corrupted file treated as "no preference") |
+| Painel: featured/watchlist in the preferred currency, active alerts in the alert's own currency (1.6.0) | ✅ | `ViewModels/DashboardViewModel.cs`, `Views/DashboardView.xaml` |
+| `ApiUsdRateService` cache of 1 min measured from local time (was 5 min keyed on the server timestamp) | ✅ | `Core/Api/ApiUsdRateService.cs` |
+| `MoneyConverter` (BRL↔USD for alerts) + alert target currency end to end | ✅ 4 new tests | `Core/Formatting/MoneyConverter.cs`, `Core.Tests/MoneyConverterTests.cs`, `Core/Api/RowsJson.cs` |
 | Published release `BolsaMonitor-win-x64-1.5.0.zip` | ✅ | GitHub Releases, tag `v1.5.0` — 78.89 MB, 528 entries, `state=uploaded`; built from `35a6696`, the same commit the tag points at |
 
 ## Tests
 
-**Verified on 2026-12-02** on `34bb74e`; desktop gates re-run on `35a6696` (build + 115/115 tests, web untouched):
+**Verified on 2026-12-04** for 1.6.0 — all four gates re-run together, because the
+release touches both halves:
 
 | Gate | Command | Result |
 | --- | --- | --- |
 | Web types | `cd web; npx tsc --noEmit` | **exit 0** |
 | Web lint | `cd web; npm run lint` | **exit 0** |
 | Web build | `cd web; npm run build` | **exit 0** — all routes present, `/api/app/dividends` in the map |
-| Desktop tests | `dotnet test desktop/src/BolsaMonitor.Core.Tests` | **115 passed, 0 failed, 0 skipped** |
+| Desktop tests | `dotnet test desktop/src/BolsaMonitor.Core.Tests` | **119 passed, 0 failed, 0 skipped** (115 on 1.5.0) |
 
 | Suite | Count | State |
 | --- | --- | --- |
-| `BolsaMonitor.Core.Tests` (xUnit) | **115** | ✅ 115/115 on 2026-12-02 |
+| `BolsaMonitor.Core.Tests` (xUnit) | **119** | ✅ 119/119 on 2026-12-04 |
 | Formatting (`FormattingTests`) | included | ✅ |
 | Portfolio math (`PortfolioCalculatorTests`) | included | ✅ |
 | Alert rules (`AlertEvaluatorTests`) | included | ✅ |
@@ -80,6 +89,7 @@ a renamed JSON field would break production with a green build.
 
 | Tag | Headline |
 | --- | --- |
+| `v1.6.0` | Confirmation e-mail sent by the app on the request's own domain; BTC on the Painel follows the currency preference; crypto alerts stored in the currency they were typed in; FX bar actually refreshes every 5 min (edge cache 60 s) |
 | `v1.5.0` | Windows app refreshes itself every 5 minutes, like the web: silent background reload of the open page + FX ticker, "Atualizado às HH:mm" status, `AutoRefreshMinutes` in `appsettings.json` |
 | `v1.4.0` | Desktop parity: dividend card, Settings screen, portfolio split by currency group, active-alerts list, position editing; web gains `GET /api/app/dividends` (78.9 MB) |
 | `v1.3.3` | No Supabase key in the package: login, session, portfolio, favorites and alerts behind `/api/app/*`; PDBs stripped (79 MB) |

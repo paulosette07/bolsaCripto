@@ -2,12 +2,28 @@ import 'server-only';
 
 import { emailProvider } from '@/lib/env';
 
+import { renderAlertEmail } from './template';
 import { sendWithResend } from './resend';
 import { sendWithSmtp } from './smtp';
-import type { AlertEmailPayload, SendEmailFn } from './types';
+import type {
+  AlertEmailPayload,
+  OutgoingEmail,
+  SendEmailFn,
+  SendEmailResult,
+  SendRawEmailFn
+} from './types';
 
 export { renderAlertEmail } from './template';
-export type { AlertEmailPayload, SendEmailResult, SendEmailFn } from './types';
+export { renderConfirmationEmail } from './confirmation-template';
+export type { ConfirmationEmailInput } from './confirmation-template';
+export type {
+  AlertEmailPayload,
+  OutgoingEmail,
+  RenderedEmail,
+  SendEmailFn,
+  SendEmailResult,
+  SendRawEmailFn
+} from './types';
 
 /**
  * Escolhe o provedor de e-mail a partir de `EMAIL_PROVIDER`.
@@ -16,7 +32,7 @@ export type { AlertEmailPayload, SendEmailResult, SendEmailFn } from './types';
  * selecionado mas só há credencial SMTP, usa SMTP (e vice-versa). Melhor enviar
  * pelo canal errado do que não enviar o alerta.
  */
-export function getEmailSender(): SendEmailFn {
+function pickSender(): SendRawEmailFn {
   const requested = emailProvider;
 
   const hasResend = Boolean(process.env.RESEND_API_KEY);
@@ -24,27 +40,46 @@ export function getEmailSender(): SendEmailFn {
 
   if (requested === 'smtp') {
     if (hasSmtp) {
-      return (payload: AlertEmailPayload) => sendWithSmtp(payload);
+      return sendWithSmtp;
     }
 
     if (hasResend) {
-      return (payload: AlertEmailPayload) => sendWithResend(payload);
+      return sendWithResend;
     }
   }
 
   if (requested === 'resend') {
     if (hasResend) {
-      return (payload: AlertEmailPayload) => sendWithResend(payload);
+      return sendWithResend;
     }
 
     if (hasSmtp) {
-      return (payload: AlertEmailPayload) => sendWithSmtp(payload);
+      return sendWithSmtp;
     }
   }
 
   throw new Error(
     'Nenhum provedor de e-mail configurado. Defina RESEND_API_KEY ou o trio SMTP_HOST/SMTP_USER/SMTP_PASS em .env.local.'
   );
+}
+
+/**
+ * Envia um e-mail já renderizado (confirmação de cadastro, por exemplo).
+ * É o canal cru: quem chama escolhe o template.
+ */
+export async function sendEmail(email: OutgoingEmail): Promise<SendEmailResult> {
+  return pickSender()(email);
+}
+
+/** Envia o e-mail de alerta de preço, renderizando o template. */
+export function getEmailSender(): SendEmailFn {
+  const send = pickSender();
+
+  return (payload: AlertEmailPayload) => {
+    const { subject, html, text } = renderAlertEmail(payload);
+
+    return send({ to: payload.to, subject, html, text });
+  };
 }
 
 /** `true` quando existe credencial suficiente para tentar enviar. */

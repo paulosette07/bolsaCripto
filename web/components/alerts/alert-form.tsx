@@ -9,7 +9,7 @@ import { AssetSearch } from '@/components/market/asset-search';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
-import type { AssetSearchResult } from '@/lib/market/types';
+import { CURRENCY_SYMBOLS, type AssetSearchResult, type Currency } from '@/lib/market/types';
 import type { AssetType } from '@/lib/types/database';
 
 const COOLDOWN_OPTIONS = [
@@ -19,13 +19,25 @@ const COOLDOWN_OPTIONS = [
   { value: '1440', label: '1 dia' }
 ];
 
-export function AlertForm() {
+interface AlertFormProps {
+  /** Moeda escolhida em Configurações para cripto. B3 é sempre em reais. */
+  cryptoCurrency: Currency;
+}
+
+export function AlertForm({ cryptoCurrency }: AlertFormProps) {
   const [state, formAction, isPending] = useActionState(createAlertAction, initialAlertState);
 
   const [formKey, setFormKey] = useState(0);
   const [ticker, setTicker] = useState('');
   const [assetType, setAssetType] = useState<AssetType>('stock');
   const [cryptoId, setCryptoId] = useState('');
+
+  /**
+   * Moeda do preço-alvo. Cripto segue a preferência do usuário (Configurações),
+   * bolsa fica em reais. O servidor recalcula a mesma coisa ao gravar — o rótulo
+   * aqui existe para o usuário digitar o número na unidade certa.
+   */
+  const targetCurrency: Currency = assetType === 'crypto' ? cryptoCurrency : 'BRL';
 
   function handleSelect(result: AssetSearchResult) {
     setTicker(result.ticker);
@@ -104,8 +116,13 @@ export function AlertForm() {
           </Field>
 
           <Field
-            label="Preço-alvo (R$)"
+            label={`Preço-alvo (${CURRENCY_SYMBOLS[targetCurrency]})`}
             htmlFor="alert_target"
+            hint={
+              targetCurrency === 'USD'
+                ? 'Em dólar, como a cripto aparece em Configurações.'
+                : undefined
+            }
             error={fieldErrors.target_price}
           >
             <Input
@@ -115,7 +132,7 @@ export function AlertForm() {
               inputMode="decimal"
               step="any"
               min="0"
-              placeholder="45,00"
+              placeholder={targetCurrency === 'USD' ? '90000,00' : '45,00'}
               required
               invalid={Boolean(fieldErrors.target_price)}
             />

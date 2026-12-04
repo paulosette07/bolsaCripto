@@ -242,10 +242,10 @@
                                         </StackPanel>
 
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
-                                            <TextBlock Text="{Binding MarketValue, Converter={StaticResource Currency}}"
+                                            <TextBlock Text="{Binding MarketValueText}"
                                                        Style="{StaticResource Numeric}"
                                                        HorizontalAlignment="Right" />
-                                            <TextBlock Text="{Binding Quantity, Converter={StaticResource Price}}"
+                                            <TextBlock Text="{Binding QuantityText}"
                                                        Style="{StaticResource NumericSmall}"
                                                        HorizontalAlignment="Right" />
                                         </StackPanel>
@@ -273,7 +273,7 @@
                 <Border Grid.Column="1" Style="{StaticResource Card}" Margin="7,0,0,0">
                     <StackPanel>
                         <TextBlock Text="Mercado agora" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="B3 e cripto em reais"
+                        <TextBlock Text="B3 em reais · cripto na moeda escolhida"
                                    Style="{StaticResource Caption}"
                                    Margin="0,3,0,12" />
 
@@ -299,7 +299,7 @@
                                         </StackPanel>
 
                                         <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                                            <TextBlock Text="{Binding Price, Converter={StaticResource Price}}"
+                                            <TextBlock Text="{Binding PriceText}"
                                                        Style="{StaticResource Numeric}"
                                                        FontSize="12"
                                                        HorizontalAlignment="Right" />

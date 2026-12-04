@@ -128,22 +128,17 @@ public static class RowsJson
             ?? throw new MarketDataException(payload.Error ?? "O servidor não confirmou o alerta.");
     }
 
-    public static string BuildAlertBody(
-        string ticker,
-        AssetType assetType,
-        string? cryptoId,
-        string condition,
-        decimal targetPrice,
-        int cooldownMinutes) =>
+    public static string BuildAlertBody(NewAlert alert) =>
         JsonSerializer.Serialize(
             new
             {
-                ticker = ticker.Trim().ToUpperInvariant(),
-                assetType = assetType.ToDbValue(),
-                cryptoId,
-                condition,
-                targetPrice,
-                cooldownMinutes
+                ticker = alert.Ticker.Trim().ToUpperInvariant(),
+                assetType = alert.AssetType.ToDbValue(),
+                cryptoId = alert.CryptoId,
+                condition = alert.Condition,
+                targetPrice = alert.TargetPrice,
+                targetCurrency = alert.TargetCurrency.ToCode(),
+                cooldownMinutes = alert.CooldownMinutes
             },
             WriteOptions);
 
@@ -225,6 +220,7 @@ public static class RowsJson
             CryptoId = NullIfBlank(item.CryptoId),
             Condition = string.IsNullOrWhiteSpace(item.Condition) ? "above" : item.Condition!,
             TargetPrice = targetPrice,
+            TargetCurrency = NormalizeCurrency(item.TargetCurrency, item.AssetType),
             IsActive = item.IsActive ?? true,
             CooldownMinutes = item.CooldownMinutes ?? 60,
             LastNotifiedAt = ParseTimestamp(item.LastNotifiedAt),
@@ -252,6 +248,7 @@ public static class RowsJson
             AssetType = AssetTypeExtensions.FromDbValue(item.AssetType).ToDbValue(),
             Condition = string.IsNullOrWhiteSpace(item.Condition) ? "above" : item.Condition!,
             TargetPrice = item.TargetPrice ?? 0m,
+            TargetCurrency = NormalizeCurrency(item.TargetCurrency, item.AssetType),
             PriceAtTrigger = price,
             SentVia = string.IsNullOrWhiteSpace(item.SentVia) ? "cron" : item.SentVia!,
             Provider = NullIfBlank(item.Provider),
@@ -291,4 +288,15 @@ public static class RowsJson
 
     private static string? NullIfBlank(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>
+    /// Moeda do alvo com a mesma regra do servidor: só cripto pode estar em
+    /// dólar; qualquer outra coisa cai em reais. Bancos anteriores à migração
+    /// 0003 não mandam o campo — `null` vira `BRL`, exatamente como era antes.
+    /// </summary>
+    private static string NormalizeCurrency(string? value, string? assetType) =>
+        AssetTypeExtensions.FromDbValue(assetType) == AssetType.Crypto &&
+        string.Equals(value, "USD", StringComparison.OrdinalIgnoreCase)
+            ? "USD"
+            : "BRL";
 }

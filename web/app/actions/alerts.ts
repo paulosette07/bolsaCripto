@@ -5,7 +5,9 @@ import { revalidatePath } from 'next/cache';
 import { toNumber } from '@/lib/format';
 import { getQuotes, withResolvedCryptoId } from '@/lib/market';
 import { toMarketErrorMessage } from '@/lib/market/http';
-import { isAssetType } from '@/lib/market/types';
+import { CURRENCY_SYMBOLS, isAssetType } from '@/lib/market/types';
+import { displayCurrencyFor } from '@/lib/money';
+import { getDisplayCurrency } from '@/lib/preferences/display-currency';
 import type { AlertFormState } from '@/lib/forms/states';
 import type { AssetType } from '@/lib/types/database';
 import { createClient } from '@/lib/supabase/server';
@@ -107,15 +109,38 @@ export async function createAlertAction(
     };
   }
 
-  const { error } = await supabase.from('price_alerts').insert({
+  // A moeda do alvo é a mesma em que o usuário digita o preço: cripto segue a
+  // preferência (real ou dólar) e a B3 fica em reais. O valor é gravado como
+  // digitado — mudar a preferência depois não reescreve o limite do alerta.
+  const preference = await getDisplayCurrency();
+  const targetCurrency = displayCurrencyFor(resolved.assetType as AssetType, preference);
+
+  const insertPayload = {
     user_id: user.id,
     ticker: resolved.ticker,
     asset_type: resolved.assetType,
     crypto_id: resolved.cryptoId,
     condition: condition as 'above' | 'below',
     target_price: targetPrice ?? 0,
+    target_currency: targetCurrency,
     cooldown_minutes: cooldown ?? 60
-  });
+  };
+
+  let { error } = await supabase.from('price_alerts').insert(insertPayload);
+
+  // Banco que ainda não rodou a migração 0003 não conhece a coluna: grava sem
+  // ela em vez de recusar o alerta (o valor fica em reais, como era antes).
+  if (error && error.message.includes('target_currency')) {
+    ({ error } = await supabase.from('price_alerts').insert({
+      user_id: insertPayload.user_id,
+      ticker: insertPayload.ticker,
+      asset_type: insertPayload.asset_type,
+      crypto_id: insertPayload.crypto_id,
+      condition: insertPayload.condition,
+      target_price: insertPayload.target_price,
+      cooldown_minutes: insertPayload.cooldown_minutes
+    }));
+  }
 
   if (error) {
     return { status: 'error', message: error.message };
@@ -125,7 +150,13 @@ export async function createAlertAction(
 
   return {
     status: 'success',
-    message: `Alerta criado para ${resolved.ticker}. Você recebe um e-mail quando a condição for atingida.`
+    message:
+      `Alerta criado para ${resolved.ticker}: avisamos quando o preço ` +
+      `${condition === 'above' ? 'subir acima de' : 'cair abaixo de'} ` +
+      `${CURRENCY_SYMBOLS[targetCurrency]} ${new Intl.NumberFormat('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(targetPrice ?? 0)}.`
   };
 }
 

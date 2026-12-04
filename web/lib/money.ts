@@ -70,6 +70,35 @@ export function convertAmount(
 }
 
 /**
+ * Converte **exigindo** uma taxa válida.
+ *
+ * `convertAmount` devolve o valor original quando não há câmbio — útil para
+ * exibir ("mostre o que tem"), péssimo para comparar: comparar um preço em
+ * reais com um alvo em dólares gera alerta no número errado. Aqui a falta de
+ * taxa vira `null` e quem chama decide (pular a verificação, mostrar "—").
+ */
+export function convertAmountOrNull(
+  value: number | null | undefined,
+  from: Currency,
+  to: Currency,
+  usdBrl: number | null
+): number | null {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return null;
+  }
+
+  if (from === to) {
+    return value;
+  }
+
+  if (usdBrl === null || !Number.isFinite(usdBrl) || usdBrl <= 0) {
+    return null;
+  }
+
+  return from === 'BRL' ? value / usdBrl : value * usdBrl;
+}
+
+/**
  * Valor em reais, para comparar ativos de moedas diferentes.
  *
  * Diferente de `convertAmount`, aqui **não** existe fallback: sem câmbio o

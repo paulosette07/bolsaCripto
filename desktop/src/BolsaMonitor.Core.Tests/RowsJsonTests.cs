@@ -165,12 +165,20 @@ public sealed class RowsJsonTests
     [Fact]
     public void BuildAlertBody_e_BuildFavoriteToggleBody_montam_o_pedido()
     {
-        var alert = RowsJson.BuildAlertBody("btc", AssetType.Crypto, "bitcoin", "above", 350000m, 60);
+        var alert = RowsJson.BuildAlertBody(new NewAlert(
+            "btc",
+            AssetType.Crypto,
+            "bitcoin",
+            "above",
+            350000m,
+            DisplayCurrency.Usd,
+            60));
 
         Assert.Contains("\"assetType\":\"crypto\"", alert);
         Assert.Contains("\"cryptoId\":\"bitcoin\"", alert);
         Assert.Contains("\"condition\":\"above\"", alert);
         Assert.Contains("\"targetPrice\":350000", alert);
+        Assert.Contains("\"targetCurrency\":\"USD\"", alert);
         Assert.Contains("\"cooldownMinutes\":60", alert);
 
         var toggle = RowsJson.BuildFavoriteToggleBody(new AssetRef("petr4", AssetType.Stock, null));

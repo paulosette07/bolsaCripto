@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
+import { sendSignUpConfirmation } from '@/lib/auth/confirmation-email';
 import { translateAuthError } from '@/lib/auth/messages';
 import { resolveSiteUrl } from '@/lib/config/site-url';
 import type { AuthFormState } from '@/lib/forms/states';
@@ -92,9 +93,26 @@ export async function signUpAction(
     return { status: 'error', message: 'As senhas não coincidem.', email };
   }
 
-  // O domínio vem do request (Host/x-forwarded-host), não do env: assim o link
-  // enviado por e-mail nunca aponta para localhost em produção. A URL final
-  // ainda precisa estar na lista de Redirect URLs do projeto Supabase.
+  // Caminho principal: o app gera o token e manda o próprio e-mail, com o link
+  // montado a partir do domínio do request. Isso não depende do *Site URL* nem
+  // da lista de *Redirect URLs* do painel Supabase — que era de onde vinha o
+  // link para `localhost` que os usuários recebiam em produção.
+  const confirmation = await sendSignUpConfirmation({
+    email,
+    password,
+    fullName: fullName || null
+  });
+
+  if (confirmation.status === 'sent') {
+    return {
+      status: 'success',
+      message: `Enviamos um link de confirmação para ${email}. Abra o e-mail para ativar sua conta.`,
+      email
+    };
+  }
+
+  // Sem credencial de administração/provedor, cai no fluxo do Supabase (o mesmo
+  // de antes): pior link é melhor do que cadastro que não acontece.
   const emailRedirectTo = await resolveSiteUrl('/auth/callback?next=/painel');
 
   const supabase = await createClient();

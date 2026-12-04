@@ -5,9 +5,13 @@ import { AlertForm } from '@/components/alerts/alert-form';
 import { deleteAlertAction, toggleAlertAction } from '@/app/actions/alerts';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
+import { isEmailConfigured } from '@/lib/email';
 import { formatDateTime, formatPercent, formatPrice, formatRelativeTime, toNumber } from '@/lib/format';
 import { getQuoteMap } from '@/lib/market';
-import type { AssetRef } from '@/lib/market/types';
+import { getUsdBrlRate } from '@/lib/market/fx';
+import type { AssetRef, Currency } from '@/lib/market/types';
+import { convertAmountOrNull, displayCurrencyFor } from '@/lib/money';
+import { getDisplayCurrency } from '@/lib/preferences/display-currency';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
@@ -42,6 +46,22 @@ export default async function AlertsPage() {
 
   const alerts = alertRows ?? [];
   const events = eventRows ?? [];
+  const preference = await getDisplayCurrency();
+
+  /**
+   * Moeda de um alerta: o que foi gravado na criação (`target_currency`) e, para
+   * linhas anteriores à migração 0003, a mesma regra do formulário — cripto na
+   * preferência atual, bolsa em reais.
+   */
+  const currencyOf = (alert: {
+    asset_type: 'stock' | 'crypto';
+    target_currency?: Currency | null;
+  }): Currency =>
+    (alert.target_currency as Currency | null) ?? displayCurrencyFor(alert.asset_type, preference);
+
+  // Câmbio só entra em cena quando algum alerta (ou a preferência) está em dólar.
+  const needsUsd = preference === 'USD' || alerts.some((alert) => currencyOf(alert) === 'USD');
+  const usdBrl = needsUsd ? (await getUsdBrlRate()).rate : null;
 
   const assetRefs: AssetRef[] = alerts.map((alert) => ({
     ticker: alert.ticker,
@@ -66,6 +86,24 @@ export default async function AlertsPage() {
           automaticamente pelo servidor.
         </p>
       </header>
+
+      {/*
+        Sem provedor de e-mail no servidor nenhum alerta consegue sair (o motor
+        marca o disparo como `falhou`). Melhor dizer isso na tela do que deixar o
+        usuário esperar um e-mail que nunca vem.
+      */}
+      {!isEmailConfigured() ? (
+        <div className="flex items-start gap-2.5 rounded-[10px] border border-line bg-surface-2 px-4 py-3">
+          <Mail className="mt-0.5 size-4 shrink-0 text-down" aria-hidden="true" />
+          <p className="text-xs leading-relaxed text-ink-muted">
+            <span className="font-medium text-ink">Envio de e-mail desligado neste servidor.</span>{' '}
+            Os alertas são avaliados normalmente, mas o aviso não sai até que o servidor tenha um
+            provedor configurado (<code className="text-ink">RESEND_API_KEY</code> ou o trio{' '}
+            <code className="text-ink">SMTP_HOST</code>/<code className="text-ink">SMTP_USER</code>/
+            <code className="text-ink">SMTP_PASS</code>).
+          </p>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Card>
@@ -93,8 +131,13 @@ export default async function AlertsPage() {
             <ul className="divide-y divide-line">
               {alerts.map((alert) => {
                 const quote = quotes.get(`${alert.asset_type}:${alert.ticker.toUpperCase()}`);
+                const targetCurrency = currencyOf(alert);
                 const targetPrice = toNumber(alert.target_price) ?? 0;
-                const currentPrice = quote?.price ?? null;
+                // Preço atual na MESMA moeda do alvo: comparar real com dólar
+                // mostraria uma distância que não existe.
+                const currentPrice = quote
+                  ? convertAmountOrNull(quote.price, quote.currency, targetCurrency, usdBrl)
+                  : null;
                 const distancePercent =
                   currentPrice !== null && targetPrice > 0
                     ? ((currentPrice - targetPrice) / targetPrice) * 100
@@ -126,11 +169,11 @@ export default async function AlertsPage() {
                         </div>
 
                         <p className="numeric mt-1 text-sm text-ink">
-                          Alvo {formatPrice(targetPrice)}
+                          Alvo {formatPrice(targetPrice, targetCurrency)}
                           {currentPrice !== null ? (
                             <span className="text-ink-muted">
                               {' '}
-                              · atual {formatPrice(currentPrice)}
+                              · atual {formatPrice(currentPrice, targetCurrency)}
                             </span>
                           ) : (
                             <span className="text-ink-faint"> · sem cotação</span>
@@ -187,7 +230,7 @@ export default async function AlertsPage() {
             description="Avisamos por e-mail quando a condição for atingida"
           />
           <div className="p-4 sm:p-5">
-            <AlertForm />
+            <AlertForm cryptoCurrency={preference} />
           </div>
         </Card>
       </div>
@@ -221,12 +264,20 @@ export default async function AlertsPage() {
                     <span className="text-ink-muted">
                       {event.condition === 'above' ? 'acima de' : 'abaixo de'}
                     </span>{' '}
-                    <span className="numeric">{formatPrice(toNumber(event.target_price))}</span>
+                    <span className="numeric">
+                      {formatPrice(
+                        toNumber(event.target_price),
+                        event.target_currency ?? displayCurrencyFor(event.asset_type, preference)
+                      )}
+                    </span>
                     <span className="text-ink-muted">
                       {' '}
                       · atingiu{' '}
                       <span className="numeric text-ink">
-                        {formatPrice(toNumber(event.price_at_trigger))}
+                        {formatPrice(
+                          toNumber(event.price_at_trigger),
+                          event.target_currency ?? displayCurrencyFor(event.asset_type, preference)
+                        )}
                       </span>
                     </span>
                   </p>

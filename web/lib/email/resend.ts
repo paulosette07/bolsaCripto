@@ -4,30 +4,28 @@ import { Resend } from 'resend';
 
 import { requireServerEnv } from '@/lib/env';
 
-import { renderAlertEmail } from './template';
-import type { AlertEmailPayload, SendEmailResult } from './types';
+import type { OutgoingEmail, SendEmailResult } from './types';
 
 /**
- * Provedor Resend.
+ * Provedor Resend — entrega um e-mail já renderizado.
  *
  * Pegadinha do plano gratuito: sem domínio verificado, o Resend só entrega para
  * o e-mail do dono da conta, e o remetente precisa ser `onboarding@resend.dev`.
  * Para alertar usuários quaisquer, verifique um domínio em resend.com/domains
  * ou use o provedor SMTP.
  */
-export async function sendWithResend(payload: AlertEmailPayload): Promise<SendEmailResult> {
+export async function sendWithResend(email: OutgoingEmail): Promise<SendEmailResult> {
   const apiKey = requireServerEnv('RESEND_API_KEY');
   const from = process.env.RESEND_FROM?.trim() || 'Bolsa Monitor <onboarding@resend.dev>';
 
   const resend = new Resend(apiKey);
-  const { subject, html, text } = renderAlertEmail(payload);
 
   const { data, error } = await resend.emails.send({
     from,
-    to: payload.to,
-    subject,
-    html,
-    text
+    to: email.to,
+    subject: email.subject,
+    html: email.html,
+    text: email.text
   });
 
   if (error) {

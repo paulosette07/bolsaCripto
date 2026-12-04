@@ -1,8 +1,10 @@
 import 'server-only';
 
 import { getQuotes } from '@/lib/market';
+import { getUsdBrlRate } from '@/lib/market/fx';
 import { toMarketErrorMessage } from '@/lib/market/http';
-import type { AssetRef } from '@/lib/market/types';
+import type { AssetRef, Currency } from '@/lib/market/types';
+import { convertAmountOrNull } from '@/lib/money';
 import { getEmailSender, isEmailConfigured } from '@/lib/email';
 import type { AlertCondition, AlertSentVia } from '@/lib/types/database';
 import { toNumber } from '@/lib/format';
@@ -50,6 +52,11 @@ interface AlertRecord {
   crypto_id: string | null;
   condition: AlertCondition;
   target_price: string;
+  /**
+   * Moeda do alvo (migração 0003). Ausente em bancos que ainda não rodaram a
+   * migração — nesse caso a leitura cai em `BRL`, que é o que era antes.
+   */
+  target_currency: Currency | null;
   cooldown_minutes: number;
   last_notified_at: string | null;
 }
@@ -147,14 +154,21 @@ export async function runAlertCheck(options: AlertRunOptions = {}): Promise<Aler
     return summary;
   }
 
-  const priceByKey = new Map<string, { price: number; name: string }>();
+  const priceByKey = new Map<string, { price: number; currency: Currency; name: string }>();
 
   for (const quote of quotes) {
     priceByKey.set(`${quote.assetType}:${quote.ticker.toUpperCase()}`, {
       price: quote.price,
+      currency: quote.currency,
       name: quote.name
     });
   }
+
+  // Câmbio só é necessário quando algum alerta está expresso em dólar. A fonte
+  // é a mesma que a faixa do topo usa; se ela falhar, esses alertas são pulados
+  // (nunca comparados com a moeda errada).
+  const needsUsd = alertList.some((alert) => (alert.target_currency ?? 'BRL') === 'USD');
+  const usdBrl = needsUsd ? (await getUsdBrlRate()).rate : null;
 
   const sender = isEmailConfigured() ? getEmailSender() : null;
 
@@ -168,13 +182,25 @@ export async function runAlertCheck(options: AlertRunOptions = {}): Promise<Aler
     }
 
     const targetPrice = toNumber(alert.target_price) ?? 0;
-    const conditionMet = isConditionMet(alert.condition, targetPrice, quote.price);
+    const targetCurrency: Currency = alert.target_currency ?? 'BRL';
+
+    // Preço de mercado na MESMA moeda do alvo: é isso que faz "BTC acima de
+    // US$ 90.000" valer em dólar, sem o usuário converter nada na mão.
+    const currentPrice = convertAmountOrNull(quote.price, quote.currency, targetCurrency, usdBrl);
+
+    if (currentPrice === null) {
+      // Alerta em dólar sem câmbio disponível: não dá para comparar agora.
+      summary.alertsWithoutQuote += 1;
+      continue;
+    }
+
+    const conditionMet = isConditionMet(alert.condition, targetPrice, currentPrice);
 
     // Sempre registra o último preço observado (útil na tela de alertas).
     if (!conditionMet) {
       await supabase
         .from('price_alerts')
-        .update({ last_checked_price: quote.price })
+        .update({ last_checked_price: currentPrice })
         .eq('id', alert.id);
 
       continue;
@@ -191,7 +217,7 @@ export async function runAlertCheck(options: AlertRunOptions = {}): Promise<Aler
       .from('price_alerts')
       .update({
         last_notified_at: new Date().toISOString(),
-        last_checked_price: quote.price
+        last_checked_price: currentPrice
       })
       .eq('id', alert.id)
       .eq('is_active', true)
@@ -228,7 +254,8 @@ export async function runAlertCheck(options: AlertRunOptions = {}): Promise<Aler
         asset_type: alert.asset_type,
         condition: alert.condition,
         target_price: targetPrice,
-        price_at_trigger: quote.price,
+        target_currency: targetCurrency,
+        price_at_trigger: currentPrice,
         sent_via: sentVia,
         provider: null,
         status: 'failed',
@@ -252,7 +279,8 @@ export async function runAlertCheck(options: AlertRunOptions = {}): Promise<Aler
         assetType: alert.asset_type,
         condition: alert.condition,
         targetPrice,
-        currentPrice: quote.price,
+        currentPrice,
+        currency: targetCurrency,
         triggeredAt: new Date()
       });
 
@@ -265,7 +293,8 @@ export async function runAlertCheck(options: AlertRunOptions = {}): Promise<Aler
         asset_type: alert.asset_type,
         condition: alert.condition,
         target_price: targetPrice,
-        price_at_trigger: quote.price,
+        target_currency: targetCurrency,
+        price_at_trigger: currentPrice,
         sent_via: sentVia,
         provider: result.provider,
         status: 'sent',
@@ -287,7 +316,8 @@ export async function runAlertCheck(options: AlertRunOptions = {}): Promise<Aler
         asset_type: alert.asset_type,
         condition: alert.condition,
         target_price: targetPrice,
-        price_at_trigger: quote.price,
+        target_currency: targetCurrency,
+        price_at_trigger: currentPrice,
         sent_via: sentVia,
         provider: null,
         status: 'failed',
