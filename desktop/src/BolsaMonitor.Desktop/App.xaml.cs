@@ -176,9 +176,11 @@ public partial class App : Application
         services.AddSingleton(options);
         services.AddSingleton<SessionStore>();
 
-        // Preferências do usuário (moeda da cripto), gravadas em %APPDATA%.
+        // Preferências do usuário (moeda da cripto, menu lateral retraído),
+        // gravadas em %APPDATA%.
         services.AddSingleton<PreferencesStore>();
         services.AddSingleton<DisplayCurrencyPreference>();
+        services.AddSingleton<SidebarPreference>();
         services.AddSingleton<EmailDispatcher>();
         services.AddSingleton<RateTickerViewModel>();
 

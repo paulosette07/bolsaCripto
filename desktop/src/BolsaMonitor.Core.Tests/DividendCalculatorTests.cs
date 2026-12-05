@@ -1,13 +1,13 @@
 using BolsaMonitor.Core.Market;
 using BolsaMonitor.Core.Models;
-using BolsaMonitor.Core.Preferences;
 
 namespace BolsaMonitor.Core.Tests;
 
 /// <summary>
-/// Proventos e preferência de moeda: as duas regras novas que a web já tinha e
-/// o desktop passou a ter. Datas são injetadas para o teste não depender do dia
-/// em que roda.
+/// Proventos: a janela de 12 meses, o yield sobre o preço em reais e a cadência
+/// que a web já tinha e o desktop passou a ter. Datas são injetadas para o teste
+/// não depender do dia em que roda. A preferência de moeda e o menu lateral são
+/// testados em <c>PreferencesStoreTests</c>.
 /// </summary>
 public sealed class DividendCalculatorTests
 {
@@ -146,66 +146,5 @@ public sealed class DividendCalculatorTests
         Assert.Equal(DividendFrequency.Semiannual, DividendCalculator.InferFrequency(new[] { 180d }));
         Assert.Equal(DividendFrequency.Annual, DividendCalculator.InferFrequency(new[] { 365d }));
         Assert.Equal(DividendFrequency.Irregular, DividendCalculator.InferFrequency(new[] { 700d }));
-    }
-}
-
-/// <summary>
-/// A preferência de moeda é gravada em disco por conta. O teste usa um arquivo
-/// temporário para não tocar no perfil do usuário que roda a suíte.
-/// </summary>
-public sealed class PreferencesStoreTests : IDisposable
-{
-    private readonly string _filePath = Path.Combine(
-        Path.GetTempPath(),
-        $"bolsamonitor-prefs-{Guid.NewGuid():N}.json");
-
-    [Fact]
-    public void GetCurrency_SemArquivo_DevolveReal()
-    {
-        var store = new PreferencesStore(_filePath);
-
-        Assert.Equal(DisplayCurrency.Brl, store.GetCurrency("ana@exemplo.com"));
-    }
-
-    [Fact]
-    public void SetCurrency_SobreviveAUmaNovaInstancia()
-    {
-        new PreferencesStore(_filePath).SetCurrency("ana@exemplo.com", DisplayCurrency.Usd);
-
-        // Instância nova simula reabrir o app.
-        Assert.Equal(DisplayCurrency.Usd, new PreferencesStore(_filePath).GetCurrency("ana@exemplo.com"));
-    }
-
-    [Fact]
-    public void GetCurrency_EhPorConta()
-    {
-        var store = new PreferencesStore(_filePath);
-        store.SetCurrency("ana@exemplo.com", DisplayCurrency.Usd);
-
-        Assert.Equal(DisplayCurrency.Brl, store.GetCurrency("bruno@exemplo.com"));
-        Assert.Equal(DisplayCurrency.Usd, store.GetCurrency("ANA@exemplo.com"));
-    }
-
-    [Fact]
-    public void SetCurrency_ArquivoCorrompido_NaoEstoura()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-        File.WriteAllText(_filePath, "{ isto não é json }");
-
-        var store = new PreferencesStore(_filePath);
-
-        Assert.Equal(DisplayCurrency.Brl, store.GetCurrency("ana@exemplo.com"));
-
-        store.SetCurrency("ana@exemplo.com", DisplayCurrency.Usd);
-
-        Assert.Equal(DisplayCurrency.Usd, store.GetCurrency("ana@exemplo.com"));
-    }
-
-    public void Dispose()
-    {
-        if (File.Exists(_filePath))
-        {
-            File.Delete(_filePath);
-        }
     }
 }

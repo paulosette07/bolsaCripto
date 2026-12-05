@@ -58,6 +58,8 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | Painel: featured/watchlist in the preferred currency, active alerts in the alert's own currency (1.6.0) | ✅ | `ViewModels/DashboardViewModel.cs`, `Views/DashboardView.xaml` |
 | `ApiUsdRateService` cache of 1 min measured from local time (was 5 min keyed on the server timestamp) | ✅ | `Core/Api/ApiUsdRateService.cs` |
 | `MoneyConverter` (BRL↔USD for alerts) + alert target currency end to end | ✅ 4 new tests | `Core/Formatting/MoneyConverter.cs`, `Core.Tests/MoneyConverterTests.cs`, `Core/Api/RowsJson.cs` |
+| Sidebar with icons + retract button, state per account (2026-12-05) | ✅ verified in `--demo`: open → retracted (88 px, icons only) → real click on Mercado → reopened; reopens already retracted from `preferences.json` | `ViewModels/NavIcons.cs`, `ViewModels/ShellViewModel.cs`, `MainWindow.xaml`, `Core/Preferences/SidebarPreference.cs` |
+| Dark `ToolTip` style (the Windows default balloon is white) | ✅ | `Resources/Theme.xaml` |
 | Published release `BolsaMonitor-win-x64-1.6.0.zip` | ✅ | GitHub Releases, tag `v1.6.0` — 78.89 MB, 528 entries, `state=uploaded`, release id `469718824`; built from the 1.6.0 commit, the same the tag points at |
 | Published release `BolsaMonitor-win-x64-1.5.0.zip` | ✅ | GitHub Releases, tag `v1.5.0` — 78.89 MB, 528 entries, `state=uploaded`; built from `35a6696` |
 
@@ -71,11 +73,11 @@ release touches both halves:
 | Web types | `cd web; npx tsc --noEmit` | **exit 0** |
 | Web lint | `cd web; npm run lint` | **exit 0** |
 | Web build | `cd web; npm run build` | **exit 0** — all routes present, `/api/app/dividends` in the map |
-| Desktop tests | `dotnet test desktop/src/BolsaMonitor.Core.Tests` | **119 passed, 0 failed, 0 skipped** (115 on 1.5.0) |
+| Desktop tests | `dotnet test desktop/src/BolsaMonitor.Core.Tests` | **122 passed, 0 failed, 0 skipped** (119 on 1.6.0) |
 
 | Suite | Count | State |
 | --- | --- | --- |
-| `BolsaMonitor.Core.Tests` (xUnit) | **119** | ✅ 119/119 on 2026-12-04 |
+| `BolsaMonitor.Core.Tests` (xUnit) | **122** | ✅ 122/122 on 2026-12-05 |
 | Formatting (`FormattingTests`) | included | ✅ |
 | Portfolio math (`PortfolioCalculatorTests`) | included | ✅ |
 | Alert rules (`AlertEvaluatorTests`) | included | ✅ |
@@ -141,8 +143,9 @@ Candidate (optional) work, in rough value order:
   `state=uploaded`). Title and body proved by codepoint (`U+2014` and `U+00E7`
   present, no `U+00E2`+`U+20AC`). The published `.exe` was started in `--demo`:
   process alive, window `Bolsa Monitor`, `FileVersion 1.6.0.0`.
-- **Tests**: **119** — the 115 of 1.5.0 plus 4 `MoneyConverterTests`; the alert
-  contract test was rewritten for `targetCurrency`. All green, plus
+- **Tests**: **122** — the 119 of 1.6.0 plus 7 in `PreferencesStoreTests`, which
+  now cover the currency preference *and* the retracted sidebar (round trip,
+  per account, legacy file without the field, corrupted file). All green, plus
   `dotnet build` of the whole solution.
 - **Order**: this release had a web half, so the web went out **first**
   (`vercel --prod --yes`) and the `.exe` came after — the desktop calls

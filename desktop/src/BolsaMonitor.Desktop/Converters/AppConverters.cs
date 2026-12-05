@@ -78,6 +78,22 @@ public sealed class ProfitBrushConverter : OneWayConverter
     }
 }
 
+/// <summary>
+/// string em sintaxe de `Path.Data` -> geometria.
+///
+/// Os ícones da navegação vivem nas ViewModels (um por item, montado no
+/// construtor) e chegam à tela como texto; converter aqui deixa explícito o
+/// ponto em que o traçado vira geometria, em vez de depender do conversor
+/// implícito do `Path.Data`.
+/// </summary>
+public sealed class IconGeometryConverter : OneWayConverter
+{
+    public override object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is string data && !string.IsNullOrWhiteSpace(data)
+            ? Geometry.Parse(data)
+            : Geometry.Empty;
+}
+
 /// <summary>bool -> Visible/Collapsed.</summary>
 public sealed class BoolToVisibilityConverter : OneWayConverter
 {
@@ -130,6 +146,24 @@ public sealed class EqualsConverter : OneWayConverter
 {
     public override object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         string.Equals(value?.ToString(), parameter?.ToString(), StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// bool (menu retraído) -> largura da coluna lateral.
+///
+/// As duas medidas moram aqui, e não soltas no XAML, porque o mesmo par precisa
+/// bater entre a coluna da janela e o recuo interno da barra lateral.
+/// </summary>
+public sealed class SidebarWidthConverter : OneWayConverter
+{
+    /// <summary>Largura com rótulos visíveis — a mesma de antes do botão de retrair.</summary>
+    public const double ExpandedWidth = 236d;
+
+    /// <summary>Largura só com os ícones.</summary>
+    public const double CollapsedWidth = 88d;
+
+    public override object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        new GridLength(value is true ? CollapsedWidth : ExpandedWidth);
 }
 
 /// <summary>decimal -> largura proporcional (para a barra de alocação).</summary>

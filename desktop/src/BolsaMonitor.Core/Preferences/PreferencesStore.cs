@@ -66,11 +66,41 @@ public sealed class PreferencesStore
             var preferences = Read();
             var key = NormalizeKey(userKey);
 
-            preferences.Entries[key] = new PreferenceEntry(currency.ToCode());
+            preferences.Entries[key] = ReadEntry(preferences, key) with { DisplayCurrency = currency.ToCode() };
 
             TryWrite(preferences);
         }
     }
+
+    /// <summary>
+    /// Menu lateral retraído para a conta informada. `false` é o padrão: quem
+    /// nunca recolheu o menu vê a barra completa.
+    /// </summary>
+    public bool GetSidebarCollapsed(string? userKey)
+    {
+        var preferences = Read();
+        var key = NormalizeKey(userKey);
+
+        return preferences.Entries.TryGetValue(key, out var entry) && entry.SidebarCollapsed == true;
+    }
+
+    /// <summary>Grava o estado do menu lateral. Erro de disco não interrompe a sessão.</summary>
+    public void SetSidebarCollapsed(string? userKey, bool collapsed)
+    {
+        lock (_gate)
+        {
+            var preferences = Read();
+            var key = NormalizeKey(userKey);
+
+            preferences.Entries[key] = ReadEntry(preferences, key) with { SidebarCollapsed = collapsed };
+
+            TryWrite(preferences);
+        }
+    }
+
+    /// <summary>Entrada da conta, criada vazia quando ainda não existe.</summary>
+    private static PreferenceEntry ReadEntry(PreferenceFile preferences, string key) =>
+        preferences.Entries.TryGetValue(key, out var entry) ? entry : new PreferenceEntry(null, null);
 
     /// <summary>`%APPDATA%\BolsaMonitor\preferences.json`.</summary>
     public static string DefaultFilePath() =>
@@ -134,12 +164,15 @@ public sealed class PreferencesStore
         }
     }
 
-    /// <summary>Formato: `{ "entries": { "email": { "displayCurrency": "USD" } } }`.</summary>
+    /// <summary>
+    /// Formato: `{ "entries": { "email": { "displayCurrency": "USD", "sidebarCollapsed": true } } }`.
+    /// Campos ausentes caem no padrão: moeda `Brl` e menu aberto.
+    /// </summary>
     private sealed class PreferenceFile
     {
         public Dictionary<string, PreferenceEntry> Entries { get; set; } =
             new(StringComparer.OrdinalIgnoreCase);
     }
 
-    private sealed record PreferenceEntry(string DisplayCurrency);
+    private sealed record PreferenceEntry(string? DisplayCurrency, bool? SidebarCollapsed);
 }

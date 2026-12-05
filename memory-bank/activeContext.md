@@ -25,6 +25,42 @@ estava.
 Gates: `tsc --noEmit`, `eslint .`, `next build` limpos; `dotnet test` **119/119**
 (4 novos em `MoneyConverterTests`, contrato do alerta atualizado).
 
+## Em andamento — menu lateral retrátil com ícones (2026-12-05)
+
+Pedido do usuário, com print do app: cada item da navegação passou a ter ícone e
+a barra lateral ganhou um botão para retrair/expandir. O estado é **preferência
+da conta**, gravada no mesmo `preferences.json` da moeda.
+
+| Peça | Onde | Papel |
+| --- | --- | --- |
+| `SidebarPreference` | `Core/Preferences/SidebarPreference.cs` | estado da sessão + gravação, ligado à conta no login |
+| `Get/SetSidebarCollapsed` | `Core/Preferences/PreferencesStore.cs` | campo `sidebarCollapsed` por e-mail; ausente = menu aberto |
+| `NavIcons` | `ViewModels/NavIcons.cs` | traçados `Path.Data` (24×24, só contorno) dos cinco destinos + setas |
+| `NavItem.IconData` / `IsCollapsed` | `ViewModels/ShellViewModel.cs` | ícone por item e o rótulo que sai no modo recolhido |
+| `ToggleSidebarCommand` | `ViewModels/ShellViewModel.cs` | alterna, propaga aos itens e grava a preferência |
+| `SidebarWidthConverter` | `Converters/AppConverters.cs` | 236 px aberto, 88 px recolhido — uma medida só |
+| Estilo `ToolTip` | `Resources/Theme.xaml` | o balão padrão do Windows é branco; no modo recolhido a dica é o rótulo |
+
+**Decisões que são fáceis de desfazer sem querer:**
+
+- O estado é lido no **construtor** da shell (e não no `InitializeAsync`): senão a
+  barra abre cheia e encolhe na frente do usuário.
+- `NavItem.IsCollapsed` existe para o `DataTemplate` esconder o rótulo sem
+  `RelativeSource` até a shell; `ShellViewModel.IsSidebarCollapsed` cuida do
+  resto da moldura (marca, textos do rodapé, avatar, Sair).
+- Recuos e alinhamentos que mudam com o estado ficam **em setters do estilo**.
+  Valor local no elemento vence o `DataTrigger` — foi assim que a marca ficou
+  3 px fora do eixo dos ícones na primeira rodada.
+- Todo item tem ícone, não é enfeite: recolhido, o ícone é a única pista do
+  destino, e o `ToolTip` (escuro) aparece à direita.
+
+**Verificado no binário `--demo`** por UI Automation: menu aberto → botão
+"Retrair menu" → barra de 88 px com só ícones → clique real em Mercado troca a
+página → "Expandir menu" devolve os rótulos; `preferences.json` fecha com
+`"sidebarCollapsed": false` depois do vaivém. Fechar e reabrir com
+`sidebarCollapsed: true` no arquivo abre **já recolhido**. `dotnet test`
+**122/122** (7 novos em `PreferencesStoreTests`, que agora cobrem moeda *e* menu).
+
 ## Configuração — feito em 2026-12-04 (Management API, PAT do usuário)
 
 Nesta máquina não há `supabase` CLI, mas o **Personal Access Token** do usuário

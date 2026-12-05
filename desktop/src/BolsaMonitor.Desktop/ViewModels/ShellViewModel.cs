@@ -11,21 +11,35 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BolsaMonitor.Desktop.ViewModels;
 
-/// <summary>Item da navegação lateral, com estado ativo próprio.</summary>
+/// <summary>
+/// Item da navegação lateral, com estado ativo próprio.
+///
+/// O ícone é a mesma geometria para os dois estados do menu: aberto, ele fica à
+/// esquerda do rótulo; retraído, é a única coisa que sobra — por isso todo item
+/// tem ícone, não só uma decoração opcional.
+/// </summary>
 public sealed partial class NavItem : ObservableObject
 {
-    public NavItem(string key, string label)
+    public NavItem(string key, string label, string iconData)
     {
         Key = key;
         Label = label;
+        IconData = iconData;
     }
 
     public string Key { get; }
 
     public string Label { get; }
 
+    /// <summary>Traçado do ícone, em `Path.Data` (viewbox 24×24, só contorno).</summary>
+    public string IconData { get; }
+
     [ObservableProperty]
     private bool _isActive;
+
+    /// <summary>Menu retraído: o rótulo sai, o ícone fica.</summary>
+    [ObservableProperty]
+    private bool _isCollapsed;
 }
 
 /// <summary>
@@ -46,6 +60,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly AlertsViewModel _alerts;
     private readonly SettingsViewModel _settings;
     private readonly DisplayCurrencyPreference _preference;
+    private readonly SidebarPreference _sidebarPreference;
 
     public ShellViewModel(
         AppOptions options,
@@ -57,7 +72,8 @@ public sealed partial class ShellViewModel : ObservableObject
         PortfolioViewModel portfolio,
         AlertsViewModel alerts,
         SettingsViewModel settings,
-        DisplayCurrencyPreference preference)
+        DisplayCurrencyPreference preference,
+        SidebarPreference sidebarPreference)
     {
         _options = options;
         _gateway = gateway;
@@ -69,19 +85,31 @@ public sealed partial class ShellViewModel : ObservableObject
         _alerts = alerts;
         _settings = settings;
         _preference = preference;
+        _sidebarPreference = sidebarPreference;
 
         NavItems = new ObservableCollection<NavItem>
         {
-            new("dashboard", "Painel"),
-            new("market", "Mercado"),
-            new("portfolio", "Carteira"),
-            new("alerts", "Alertas"),
-            new("config", "Configurações")
+            new("dashboard", "Painel", NavIcons.Dashboard),
+            new("market", "Mercado", NavIcons.Market),
+            new("portfolio", "Carteira", NavIcons.Portfolio),
+            new("alerts", "Alertas", NavIcons.Alerts),
+            new("config", "Configurações", NavIcons.Settings)
         };
 
         _currentPage = _dashboard;
         _selectedNavKey = "dashboard";
         NavItems[0].IsActive = true;
+
+        // O estado do menu vem da conta e é lido aqui, antes de a janela
+        // aparecer: aplicar no `InitializeAsync` faria a barra abrir cheia e
+        // encolher na frente do usuário.
+        _sidebarPreference.BindUser(gateway.Email);
+        _isSidebarCollapsed = _sidebarPreference.IsCollapsed;
+
+        foreach (var item in NavItems)
+        {
+            item.IsCollapsed = _isSidebarCollapsed;
+        }
 
         AlertStatus = $"Alertas: verificando a cada {AlertPollMinutes} minutos.";
         RefreshStatusText = DescribeIdleStatus();
@@ -131,6 +159,43 @@ public sealed partial class ShellViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isCheckingAlerts;
+
+    /// <summary>
+    /// Menu lateral retraído: a coluna encolhe para a largura dos ícones e os
+    /// rótulos saem de cena. Persistido por conta em `SidebarPreference`.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SidebarToggleToolTip))]
+    [NotifyPropertyChangedFor(nameof(SidebarToggleIconData))]
+    private bool _isSidebarCollapsed;
+
+    /// <summary>Dica do botão: o que o clique vai fazer, não o estado atual.</summary>
+    public string SidebarToggleToolTip =>
+        IsSidebarCollapsed ? "Expandir menu" : "Retrair menu";
+
+    /// <summary>Seta do botão: aponta para o lado em que o menu vai ficar.</summary>
+    public string SidebarToggleIconData =>
+        IsSidebarCollapsed ? NavIcons.ChevronRight : NavIcons.ChevronLeft;
+
+    /// <summary>Ícone do botão Sair (com o menu retraído, é o botão inteiro).</summary>
+    public string SignOutIconData => NavIcons.SignOut;
+
+    /// <summary>
+    /// Retrai/expande o menu. Cada item carrega o próprio `IsCollapsed` para o
+    /// DataTemplate esconder o rótulo sem `RelativeSource` até a shell.
+    /// </summary>
+    [RelayCommand]
+    private void ToggleSidebar()
+    {
+        IsSidebarCollapsed = !IsSidebarCollapsed;
+
+        foreach (var item in NavItems)
+        {
+            item.IsCollapsed = IsSidebarCollapsed;
+        }
+
+        _sidebarPreference.Set(IsSidebarCollapsed);
+    }
 
     /// <summary>Cadência do refresh automático, vinda de `appsettings`.</summary>
     public int AutoRefreshMinutes => _options.EffectiveAutoRefreshMinutes;

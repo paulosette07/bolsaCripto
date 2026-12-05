@@ -18,7 +18,11 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="236" />
+            <!--
+                A largura vem do conversor: 236 com rótulos, 88 só com ícones.
+                É a única medida do menu — o resto do layout acompanha.
+            -->
+            <ColumnDefinition Width="{Binding IsSidebarCollapsed, Converter={StaticResource SidebarWidth}}" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
@@ -32,11 +36,31 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <StackPanel Orientation="Horizontal" Margin="6,0,0,22">
+                <!-- Marca: com o menu retraído sobra só o símbolo, centralizado. -->
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel.Style>
+                        <!--
+                            O recuo à esquerda é do estilo, não do elemento: valor
+                            local venceria o gatilho e a marca ficaria 3 px à
+                            direita dos ícones quando o menu recolhe.
+                        -->
+                        <Style TargetType="StackPanel">
+                            <Setter Property="HorizontalAlignment" Value="Left" />
+                            <Setter Property="Margin" Value="6,0,0,2" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
+                                    <Setter Property="HorizontalAlignment" Value="Center" />
+                                    <Setter Property="Margin" Value="0,0,0,2" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+
                     <Border Width="30" Height="30" CornerRadius="8" Background="{StaticResource UpBrush}">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <Border Width="3" Height="8" CornerRadius="1.5" Background="{StaticResource UpDeepBrush}" Margin="1.5,5,0,0" />
@@ -44,50 +68,133 @@
                             <Border Width="3" Height="16" CornerRadius="1.5" Background="#8C04140E" Margin="1.5,0,1.5,0" />
                         </StackPanel>
                     </Border>
-                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+
+                    <StackPanel Margin="10,0,0,0"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVisible}}">
                         <TextBlock Text="Bolsa Monitor" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" />
                         <TextBlock Text="B3 + cripto" Style="{StaticResource Caption}" FontSize="10" />
                     </StackPanel>
                 </StackPanel>
 
-                <StackPanel Grid.Row="1">
+                <!--
+                    Retrair/expandir: fica logo abaixo da marca, na mesma altura
+                    nos dois estados, para o botão não "pular" quando o menu
+                    encolhe. Só ícone — o rótulo seria a primeira coisa a faltar
+                    espaço.
+                -->
+                <Button Grid.Row="1"
+                        Command="{Binding ToggleSidebarCommand}"
+                        ToolTip="{Binding SidebarToggleToolTip}"
+                        ToolTipService.Placement="Right"
+                        AutomationProperties.Name="{Binding SidebarToggleToolTip}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource IconGhostButton}">
+                            <Setter Property="HorizontalAlignment" Value="Right" />
+                            <Setter Property="Margin" Value="0,0,2,14" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
+                                    <Setter Property="HorizontalAlignment" Value="Center" />
+                                    <Setter Property="Margin" Value="0,0,0,14" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+
+                    <Path Style="{StaticResource NavIconSmall}"
+                          Data="{Binding SidebarToggleIconData, Converter={StaticResource IconGeometry}}" />
+                </Button>
+
+                <StackPanel Grid.Row="2">
                     <ItemsControl ItemsSource="{Binding NavItems}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <RadioButton Style="{StaticResource NavButton}"
-                                             Content="{Binding Label}"
-                                             GroupName="main-nav"
+                                <RadioButton GroupName="main-nav"
+                                             AutomationProperties.Name="{Binding Label}"
                                              IsChecked="{Binding IsActive, Mode=OneWay}"
                                              Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                             CommandParameter="{Binding Key}" />
+                                             CommandParameter="{Binding Key}">
+                                    <RadioButton.Style>
+                                        <Style TargetType="RadioButton" BasedOn="{StaticResource NavButton}">
+                                            <Style.Triggers>
+                                                <!-- Rótulo escondido: a dica é o que resta do nome. -->
+                                                <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
+                                                    <Setter Property="ToolTip" Value="{Binding Label}" />
+                                                    <Setter Property="ToolTipService.Placement" Value="Right" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </RadioButton.Style>
+
+                                    <Grid>
+                                        <Grid.Style>
+                                            <Style TargetType="Grid">
+                                                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
+                                                        <Setter Property="HorizontalAlignment" Value="Center" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Grid.Style>
+
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Path Style="{StaticResource NavIcon}"
+                                              Data="{Binding IconData, Converter={StaticResource IconGeometry}}"
+                                              VerticalAlignment="Center" />
+
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding Label}"
+                                                   Margin="10,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Visibility="{Binding IsCollapsed, Converter={StaticResource InverseBoolToVisible}}" />
+                                    </Grid>
+                                </RadioButton>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
 
-                <StackPanel Grid.Row="3">
-                    <Border Style="{StaticResource Divider}" Margin="6,0,6,12" />
+                <StackPanel Grid.Row="4">
+                    <Border Style="{StaticResource Divider}" Margin="0,0,0,12" />
 
                     <!--
                         Refresh automático: o mesmo texto que a web mostra ao lado
                         de Atualizar ("Atualizado às 14:32 · a cada 5 min"). Fica
-                        fixo aqui para valer em qualquer tela aberta.
+                        fixo aqui para valer em qualquer tela aberta. Com o menu
+                        retraído o texto sai: não caberia em 88 px, e o valor
+                        continua na página.
                     -->
                     <TextBlock Text="{Binding RefreshStatusText}"
                                Style="{StaticResource Caption}"
                                TextWrapping="Wrap"
-                               Margin="8,0,8,8" />
+                               Margin="6,0,6,8"
+                               Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVisible}}" />
 
                     <TextBlock Text="{Binding AlertStatus}"
                                Style="{StaticResource Caption}"
                                TextWrapping="Wrap"
-                               Margin="8,0,8,10" />
+                               Margin="6,0,6,10"
+                               Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVisible}}" />
 
-                    <Grid Margin="6,0,6,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="HorizontalAlignment" Value="Left" />
+                                <Setter Property="Margin" Value="6,0,0,0" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
+                                        <Setter Property="HorizontalAlignment" Value="Center" />
+                                        <Setter Property="Margin" Value="0,0,0,0" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
 
                         <Border Width="32" Height="32" CornerRadius="16" Background="{StaticResource SurfaceRaisedBrush}">
                             <TextBlock Text="{Binding UserInitials}"
@@ -98,7 +205,9 @@
                                        VerticalAlignment="Center" />
                         </Border>
 
-                        <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
+                        <StackPanel Margin="9,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVisible}}">
                             <TextBlock Text="{Binding UserName}"
                                        FontSize="12"
                                        FontWeight="SemiBold"
@@ -109,13 +218,34 @@
                                        FontSize="10"
                                        TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                    </Grid>
+                    </StackPanel>
 
-                    <Button Content="Sair"
-                            Style="{StaticResource GhostButton}"
-                            Command="{Binding SignOutCommand}"
-                            HorizontalAlignment="Left"
-                            Margin="2,10,0,0" />
+                    <Button Command="{Binding SignOutCommand}"
+                            ToolTip="Sair"
+                            ToolTipService.Placement="Right"
+                            AutomationProperties.Name="Sair"
+                            Margin="0,10,0,0">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                                <Setter Property="HorizontalAlignment" Value="Left" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
+                                        <Setter Property="HorizontalAlignment" Value="Center" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource NavIconSmall}"
+                                  Data="{Binding SignOutIconData, Converter={StaticResource IconGeometry}}"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="Sair"
+                                       Margin="8,0,0,0"
+                                       VerticalAlignment="Center"
+                                       Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVisible}}" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>

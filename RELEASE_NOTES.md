@@ -1,3 +1,44 @@
+# Versão 1.7.0 — menu lateral com ícones e botão para retrair
+
+## O que muda para quem usa
+
+### 1. Cada item do menu tem ícone
+
+Painel, Mercado, Carteira, Alertas e Configurações ganharam ícone de contorno desenhado no próprio
+app — sem fonte de ícones, sem dependência nova. A pílula do item ativo acende o ícone junto com o
+rótulo.
+
+### 2. Dá para retrair o menu, e o app lembra da sua escolha
+
+Um botão logo abaixo da marca (a seta `‹`) recolhe a barra lateral de 236 px para 88 px: sobram os
+ícones, o avatar e o botão de sair. Com o menu recolhido, o nome de cada tela aparece como dica ao
+passar o mouse, e os ícones continuam navegando normalmente.
+
+A escolha é gravada **por conta**, no mesmo `preferences.json` onde já mora a preferência de moeda,
+e vale na próxima vez que você abrir o app — quem trabalha em tela estreita recolhe uma vez só.
+
+### 3. Dica de tela no tema escuro
+
+O balão de dica padrão do Windows é branco e aparecia como um retângulo claro no meio do app. Agora
+ele usa a mesma superfície elevada dos cartões, com texto claro.
+
+## O que **não** muda (de propósito)
+
+- B3 em reais, cripto na preferência; nada é somado entre moedas.
+- Navegação, telas e atualização automática de 5 minutos seguem iguais.
+- Nenhuma migração nesta versão: só o cliente desktop mudou. O servidor não foi tocado, então o
+  pacote pode ser instalado sem qualquer ordem especial em relação à web.
+
+## Verificação
+
+`dotnet build` da solução sem erros e `dotnet test` **122/122** (7 casos novos em
+`PreferencesStoreTests` cobrindo ida e volta, por conta, arquivo antigo sem o campo e arquivo
+corrompido). O `.exe` foi aberto em `--demo` e dirigido por UI Automation: menu aberto → retraído →
+clique real em Mercado trocando a página → reaberto, com `preferences.json` terminando em
+`"sidebarCollapsed": false`; e, com `sidebarCollapsed: true` no arquivo, o app abre já recolhido.
+
+---
+
 # Versão 1.6.0 — link de confirmação no domínio certo, cripto na sua moeda e dólar sempre fresco
 
 ## O que muda para quem usa
