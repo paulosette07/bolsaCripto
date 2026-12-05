@@ -51,7 +51,26 @@ hora**). Consequências: `isEmailConfigured()` é `false`, o caminho de
 confirmação pelo próprio app fica desativado (o cadastro cai no e-mail do
 Supabase, agora correto) e o motor de alertas grava todo disparo como `failed`.
 A tela `/alertas` mostra esse aviso. Basta uma `RESEND_API_KEY` (+
-`RESEND_FROM`) na Vercel para ativar os dois caminhos.
+`RESEND_FROM`) na Vercel para ativar os dois caminhos. **Decisão do usuário em
+2026-12-05: deixar sem provedor por enquanto.**
+
+#### Checklist para quando o e-mail for configurado
+
+1. Vercel → Settings → Environment Variables → **Production**:
+   `RESEND_API_KEY` (e `RESEND_FROM` com domínio verificado; sem domínio, o
+   Resend só entrega para o dono da conta e exige `onboarding@resend.dev`).
+   Alternativa: `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS`.
+2. Redeploy (`cd web; vercel --prod --yes`) — variável nova só vale em build novo.
+3. Cadastro de teste: o log **não** deve mais mostrar
+   `[signup] confirmação pelo app indisponível`, e o link deve abrir
+   `https://bolsa-monitor.vercel.app/auth/confirm?token_hash=…`.
+4. Alerta de teste: criar um alerta de BTC já atingido, chamar
+   `POST /api/app/alerts/check` e conferir em `/alertas` o histórico com
+   `status = sent` (hoje fica `failed` por falta de provedor).
+5. Para passar de 2 e-mails/hora **no cadastro**, configurar SMTP próprio também
+   em Authentication → Emails do Supabase e subir `rate_limit_email_sent`.
+6. Feito isso, o caminho de confirmação do próprio app passa a ser o principal e
+   o *Site URL* do painel deixa de influenciar o cadastro.
 
 Verificação de ponta a ponta feita com uma conta de teste descartável
 (`paulosette07+teste1600@gmail.com`, senha aleatória):
