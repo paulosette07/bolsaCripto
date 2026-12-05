@@ -1,8 +1,10 @@
 # Active Context — Bolsa Monitor
 
-**Last updated:** 2026-12-04
-**State of the tree:** `main` at the 1.6.0 commit, released as **`v1.6.0`** with
-`BolsaMonitor-win-x64-1.6.0.zip`. **The web was deployed by hand twice** —
+**Last updated:** 2026-12-05
+**State of the tree:** `main` at `8cd7fcd`, released as **`v1.7.0`**
+(release `470244247`, `BolsaMonitor-win-x64-1.7.0.zip`, 78.9 MB). Release **só
+do desktop**: nenhuma rota ou página web mudou, então não houve deploy da Vercel
+nesta versão. Para referência, a 1.6.0 **foi publicada na web à mão duas vezes** —
 `bolsa-monitor-7jn80u6vd` (`Ready in 31s`) right after the gates, and
 `bolsa-monitor-38fz3jtzv` (`Ready in 25s`) once the `/alertas` banner was added —
 both aliased to `https://bolsa-monitor.vercel.app`. Every fix in this release has
@@ -25,7 +27,7 @@ estava.
 Gates: `tsc --noEmit`, `eslint .`, `next build` limpos; `dotnet test` **119/119**
 (4 novos em `MoneyConverterTests`, contrato do alerta atualizado).
 
-## Em andamento — menu lateral retrátil com ícones (2026-12-05)
+## 1.7.0 — menu lateral retrátil com ícones (publicada em 2026-12-05)
 
 Pedido do usuário, com print do app: cada item da navegação passou a ter ícone e
 a barra lateral ganhou um botão para retrair/expandir. O estado é **preferência
@@ -60,6 +62,19 @@ página → "Expandir menu" devolve os rótulos; `preferences.json` fecha com
 `"sidebarCollapsed": false` depois do vaivém. Fechar e reabrir com
 `sidebarCollapsed: true` no arquivo abre **já recolhido**. `dotnet test`
 **122/122** (7 novos em `PreferencesStoreTests`, que agora cobrem moeda *e* menu).
+
+**Publicação (2026-12-05):** tag `v1.7.0` no commit `8cd7fcd`, release
+`470244247`, asset `BolsaMonitor-win-x64-1.7.0.zip` — **78,9 MB, 528 arquivos,
+zero `.pdb`, zero `appsettings.json`, 1 `LEIA-ME.txt`, 1 `BolsaMonitor.exe`,
+`state=uploaded`**. Título e corpo provados por codepoint (`U+2014` e `U+00E7`
+presentes, sem mojibake). O `.exe` **publicado** foi aberto em `--demo`:
+processo vivo, `FileVersion 1.7.0.0`, botão "Retrair menu" presente, clique
+aplicado e `preferences.json` gravado com `"SidebarCollapsed": true`.
+
+**Detalhe do arquivo:** quando a conta só mexeu no menu, a entrada fica com
+`"DisplayCurrency": null` — inofensivo, porque
+`DisplayCurrencyExtensions.FromCode(null)` devolve `Brl`. Nenhuma migração de
+arquivo é necessária.
 
 ## Configuração — feito em 2026-12-04 (Management API, PAT do usuário)
 

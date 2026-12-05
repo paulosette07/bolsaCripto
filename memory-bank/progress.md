@@ -60,6 +60,7 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | `MoneyConverter` (BRL↔USD for alerts) + alert target currency end to end | ✅ 4 new tests | `Core/Formatting/MoneyConverter.cs`, `Core.Tests/MoneyConverterTests.cs`, `Core/Api/RowsJson.cs` |
 | Sidebar with icons + retract button, state per account (2026-12-05) | ✅ verified in `--demo`: open → retracted (88 px, icons only) → real click on Mercado → reopened; reopens already retracted from `preferences.json` | `ViewModels/NavIcons.cs`, `ViewModels/ShellViewModel.cs`, `MainWindow.xaml`, `Core/Preferences/SidebarPreference.cs` |
 | Dark `ToolTip` style (the Windows default balloon is white) | ✅ | `Resources/Theme.xaml` |
+| Published release `BolsaMonitor-win-x64-1.7.0.zip` | ✅ | GitHub Releases, tag `v1.7.0` no commit `8cd7fcd`, 78.9 MB, 528 entries, zero `.pdb`, `state=uploaded`, release id `470244247`; `.exe` publicado aberto em `--demo` (`FileVersion 1.7.0.0`, botão de retrair funcionando) |
 | Published release `BolsaMonitor-win-x64-1.6.0.zip` | ✅ | GitHub Releases, tag `v1.6.0` — 78.89 MB, 528 entries, `state=uploaded`, release id `469718824`; built from the 1.6.0 commit, the same the tag points at |
 | Published release `BolsaMonitor-win-x64-1.5.0.zip` | ✅ | GitHub Releases, tag `v1.5.0` — 78.89 MB, 528 entries, `state=uploaded`; built from `35a6696` |
 
@@ -92,6 +93,7 @@ a renamed JSON field would break production with a green build.
 
 | Tag | Headline |
 | --- | --- |
+| `v1.7.0` | Menu lateral com ícones e botão para retrair: cada destino ganhou ícone, a barra encolhe de 236 px para 88 px guardando a escolha por conta em `preferences.json`, e o `ToolTip` passou a seguir o tema escuro. Release só do desktop (78.9 MB) |
 | `v1.6.0` | Confirmation e-mail sent by the app on the request's own domain; BTC on the Painel follows the currency preference; crypto alerts stored in the currency they were typed in; FX bar actually refreshes every 5 min (edge cache 60 s) |
 | `v1.5.0` | Windows app refreshes itself every 5 minutes, like the web: silent background reload of the open page + FX ticker, "Atualizado às HH:mm" status, `AutoRefreshMinutes` in `appsettings.json` |
 | `v1.4.0` | Desktop parity: dividend card, Settings screen, portfolio split by currency group, active-alerts list, position editing; web gains `GET /api/app/dividends` (78.9 MB) |
@@ -137,7 +139,7 @@ Candidate (optional) work, in rough value order:
   Vercel domain (*Site URL* + *Redirect URLs* fixed 2026-12-04), so the link no
   longer opens `localhost`. See "Único bloqueio restante" in
   `activeContext.md`.
-- **Desktop**: 1.6.0 published — tag `v1.6.0`, GitHub Release `469718824` with
+- **Desktop**: **1.7.0 publicada** (tag `v1.7.0` no commit `8cd7fcd`, release `470244247`, `BolsaMonitor-win-x64-1.7.0.zip` 78.9 MB, 528 entries, zero `.pdb`, `state=uploaded`; título e corpo provados por codepoint; `.exe` publicado aberto em `--demo` com `FileVersion 1.7.0.0` e o botão de retrair funcionando). **Sem deploy da web**: nada em `web/` mudou nesta versão. Anterior: 1.6.0 published — tag `v1.6.0`, GitHub Release `469718824` with
   `BolsaMonitor-win-x64-1.6.0.zip` (**78.89 MB**, 528 entries, zero `.pdb`, no
   `appsettings.json`, one `LEIA-ME.txt`, one `BolsaMonitor.exe`,
   `state=uploaded`). Title and body proved by codepoint (`U+2014` and `U+00E7`
