@@ -46,15 +46,29 @@ minutos do rodapé. O consumo no Banco Central continua protegido pelo cache do 
 - Sem taxa de câmbio, nada é convertido — mostra "—" em vez de inventar número.
 - O e-mail de confirmação continua saindo do mesmo remetente dos alertas.
 
-## Migração necessária
+## Migração e configuração (aplicadas em 2026-12-04)
 
-```
-web/supabase/migrations/0003_alert_currency.sql
-```
+`web/supabase/migrations/0003_alert_currency.sql` foi executada no projeto:
+`price_alerts.target_currency` e `alert_events.target_currency`, default `BRL`, com as duas
+constraints `check (target_currency in ('BRL','USD'))`. Alertas antigos continuam com o mesmo
+significado — estavam em reais. Verificado depois com um alerta de BTC em **US$ 90.000** criado
+pela API do app e relido com `target_currency: "USD"` (e removido em seguida).
 
-Idempotente, adiciona `target_currency` em `price_alerts` e em `alert_events` com default `BRL`.
-Alertas antigos continuam com o mesmo significado (estavam em reais). O código tolera o banco sem
-a coluna: grava em reais em vez de recusar o alerta — mas o recurso só funciona depois da migração.
+Também foi corrigido o **Site URL** do Supabase, que estava em `http://localhost:3000` — a causa
+do link de confirmação abrir a máquina do usuário:
+
+- *Site URL*: `https://bolsa-monitor.vercel.app`
+- *Redirect URLs*: `https://bolsa-monitor.vercel.app`, `https://bolsa-monitor.vercel.app/**`,
+  `https://bolsa-monitor-*.vercel.app/**` (previews) e `http://localhost:3000/**`
+
+## Pendência de configuração: provedor de e-mail do app
+
+A Vercel não tem `RESEND_API_KEY` nem o trio SMTP, então `isEmailConfigured()` é `false` em
+produção: o caminho de confirmação pelo próprio app fica desativado (o cadastro cai no e-mail do
+Supabase, que agora aponta para o domínio certo) e o motor de alertas marca cada disparo como
+`failed`. O SMTP embutido do Supabase envia no máximo **2 e-mails por hora** — serve para testar,
+não para produção. Adicionar `RESEND_API_KEY` (e `RESEND_FROM` com domínio verificado) resolve os
+dois casos.
 
 ## Verificação
 

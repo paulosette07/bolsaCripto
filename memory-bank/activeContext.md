@@ -24,28 +24,46 @@ estava.
 Gates: `tsc --noEmit`, `eslint .`, `next build` limpos; `dotnet test` **119/119**
 (4 novos em `MoneyConverterTests`, contrato do alerta atualizado).
 
-## Bloqueios de configuração (ação do usuário, não do código)
+## Configuração — feito em 2026-12-04 (Management API, PAT do usuário)
 
-1. **Provedor de e-mail ausente na Vercel.** `vercel env ls` lista só
-   `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `EMAIL_PROVIDER`,
-   `NEXT_PUBLIC_SITE_URL` e as duas `NEXT_PUBLIC_SUPABASE_*`. **Não existe
-   `RESEND_API_KEY` nem o trio SMTP**, então `isEmailConfigured()` é `false` em
-   produção: comprovado no log —
-   `[signup] confirmação pelo app indisponível: Credenciais de e-mail ou de
-   administração ausentes.` — e o motor de alertas grava todo disparo como
-   `failed`. A tela `/alertas` agora mostra esse aviso. Com uma chave Resend o
-   link passa a sair no domínio certo **sem** tocar no painel do Supabase.
-2. **Site URL / Redirect URLs do Supabase** seguem em `localhost`. Enquanto isso
-   não mudar, o fallback (usado justamente quando falta a chave acima) continua
-   mandando link para a máquina do usuário.
-3. **Migração `0003_alert_currency.sql` não aplicada** — sem `supabase` CLI, PAT
-   ou string de conexão nesta máquina. O código tolera a ausência (grava sem a
-   coluna, lê `BRL`), mas alerta em dólar só funciona depois dela.
+Nesta máquina não há `supabase` CLI, mas o **Personal Access Token** do usuário
+resolveu tudo pela Management API (`https://api.supabase.com/v1/projects/<ref>`):
 
-Cadastro verificado em produção: `POST /api/app/auth/sign-in` com a conta de
-teste (`paulosette07+teste1600@gmail.com`) responde **401**
-`emailNotConfirmed` — o usuário foi criado; falta só o e-mail sair pelo canal
-certo.
+| Item | Estado | Como foi provado |
+| --- | --- | --- |
+| `0003_alert_currency.sql` | ✅ aplicada | `information_schema` mostra `target_currency` nas duas tabelas (`text`, default `'BRL'`, NOT NULL) e as duas constraints `*_target_currency_check`; alerta BTC **US$ 90.000** criado por `POST /api/app/alerts` e relido com `target_currency: "USD"` |
+| *Site URL* do GoTrue | ✅ `https://bolsa-monitor.vercel.app` (era `http://localhost:3000`) | `GET /config/auth` |
+| *Redirect URLs* | ✅ app + `/**` + `bolsa-monitor-*.vercel.app/**` + `localhost:3000/**` | idem |
+
+Detalhe da API: o `GET /config/auth` logo depois de um `PATCH` devolve o valor
+**anterior** por alguns segundos; conferir com `Start-Sleep` ou relendo depois.
+O corpo precisa ir como string com `charset=utf-8` — o PowerShell 5.1 serializa
+`byte[]` como `"123 34 113 …"` e a API responde `is not valid JSON`.
+
+### Único bloqueio restante: provedor de e-mail do app
+
+`vercel env ls` lista só `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`,
+`EMAIL_PROVIDER`, `NEXT_PUBLIC_SITE_URL` e as duas `NEXT_PUBLIC_SUPABASE_*` —
+**não existe `RESEND_API_KEY` nem o trio SMTP**, e `smtp_host` do GoTrue está
+vazio (o projeto usa o SMTP embutido do Supabase, limitado a **2 e-mails por
+hora**). Consequências: `isEmailConfigured()` é `false`, o caminho de
+confirmação pelo próprio app fica desativado (o cadastro cai no e-mail do
+Supabase, agora correto) e o motor de alertas grava todo disparo como `failed`.
+A tela `/alertas` mostra esse aviso. Basta uma `RESEND_API_KEY` (+
+`RESEND_FROM`) na Vercel para ativar os dois caminhos.
+
+Verificação de ponta a ponta feita com uma conta de teste descartável
+(`paulosette07+teste1600@gmail.com`, senha aleatória):
+
+1. cadastro pelo formulário em produção → usuário criado e não confirmado
+   (`POST /api/app/auth/sign-in` respondia **401** `emailNotConfirmed`);
+2. e-mail confirmado por SQL (não tenho acesso à caixa de entrada do usuário);
+3. login pelo `/api/app/auth/sign-in` → token de 996 chars;
+4. `POST /api/app/alerts` com BTC, `targetPrice: 90000`, `targetCurrency: "USD"`
+   → resposta `target_currency: "USD"`;
+5. `GET /api/app/alerts?active=1` → mesmo alerta, `target_currency: "USD"`;
+6. alerta e conta de teste **removidos** (`price_alerts` de volta a 0 linhas,
+   `auth.users` de volta a 0 para aquele e-mail).
 
 ### How 1.4.0 went out (so the next release can copy it)
 

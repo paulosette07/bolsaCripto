@@ -26,12 +26,12 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | Vercel cron (`0 13 * * *`) + GitHub Actions workflow | ✅ | `vercel.json`, `.github/workflows/alerts-cron.yml` |
 | Desktop API `/api/app/*` with bearer auth | ✅ | `app/api/app/{quotes,history,search,macro,news,alerts/check}` + `auth/{sign-in,refresh,sign-out}` + `portfolio`, `favorites`, `alerts`, `alerts/events` |
 | Proventos route for the desktop (1.4.0) | ✅ | `app/api/app/dividends/route.ts` — `price` optional so the yield is `null` rather than invented; answers 401 in production |
-| Signup confirmation sent by the app itself (`generateLink` → Resend/SMTP → `/auth/confirm`) | ✅ code / ⛔ blocked on config | `lib/auth/confirmation-email.ts`, `lib/email/*` — needs `RESEND_API_KEY` (or the SMTP trio) in Vercel; falls back to Supabase's mailer otherwise |
-| Alert target currency: crypto in the chosen currency, B3 always BRL | ✅ code / ⛔ migration 0003 pending | `lib/alerts/run.ts`, `app/actions/alerts.ts`, `app/(app)/alertas/page.tsx` |
+| Signup confirmation on the right domain | ✅ (two paths) | `lib/auth/confirmation-email.ts`, `lib/email/*` — the app's own path activates with `RESEND_API_KEY`; without it the Supabase mailer is used and **now points to the Vercel domain** (Site URL fixed 2026-12-04) |
+| Alert target currency: crypto in the chosen currency, B3 always BRL | ✅ verified in production | `lib/alerts/run.ts`, `app/actions/alerts.ts`, `app/(app)/alertas/page.tsx` + `0003_alert_currency.sql` applied |
 | `/api/fx` fresh enough for a 5-minute client (`s-maxage=60`) | ✅ | `app/api/fx/route.ts` |
 | Warning banner when the server has no e-mail provider | ✅ | `app/(app)/alertas/page.tsx` |
 | Migrations `0001_init.sql`, `0002_favorites.sql` | ✅ (applied manually) | `supabase/migrations/` |
-| Migration `0003_alert_currency.sql` | ⛔ not applied — no CLI, PAT or connection string | `supabase/migrations/` |
+| Migration `0003_alert_currency.sql` | ✅ applied 2026-12-04 via Management API (PAT) — columns + check constraints confirmed | `supabase/migrations/` |
 
 ## Desktop (`desktop/`)
 
@@ -130,7 +130,9 @@ Candidate (optional) work, in rough value order:
   `/api/app/auth/sign-in`. The runtime log, however, shows
   `[signup] confirmação pelo app indisponível: Credenciais de e-mail ou de
   administração ausentes.` — production has **no e-mail provider**, so the
-  message went out through Supabase's mailer. See "Bloqueios de configuração" in
+  message goes out through Supabase's mailer. That mailer is now pointed at the
+  Vercel domain (*Site URL* + *Redirect URLs* fixed 2026-12-04), so the link no
+  longer opens `localhost`. See "Único bloqueio restante" in
   `activeContext.md`.
 - **Desktop**: 1.6.0 published — tag `v1.6.0`, GitHub Release `469718824` with
   `BolsaMonitor-win-x64-1.6.0.zip` (**78.89 MB**, 528 entries, zero `.pdb`, no
@@ -151,11 +153,14 @@ Candidate (optional) work, in rough value order:
   window title `Bolsa Monitor` with `FileVersion 1.6.0.0`. The deeper UI walk
   recorded for 1.5.0 (all five screens + cadence tick) still applies: this
   release changes data, not navigation.
-- **Database**: `0001_init.sql` and `0002_favorites.sql` applied on the Supabase
-  project (`xhrkmndctztdfimhndnn`). `0003_alert_currency.sql` is written and
-  committed but **not applied** — no `supabase` CLI, PAT or connection string on
-  this machine. Until it runs, alerts keep working in BRL only (the code stores
-  without the column and reads it as `BRL`).
+- **Database**: `0001_init.sql`, `0002_favorites.sql` and **`0003_alert_currency.sql`
+  applied** on the Supabase project (`xhrkmndctztdfimhndnn`) — the last one on
+  2026-12-04 through the Management API with the user's PAT, since there is no
+  `supabase` CLI here. Columns and check constraints confirmed in
+  `information_schema`/`pg_constraint`. GoTrue's *Site URL* was also moved from
+  `http://localhost:3000` to `https://bolsa-monitor.vercel.app`, with the app and
+  preview URLs added to *Redirect URLs* — that was the root of the
+  confirmation link opening the user's own machine.
 - **Known gaps**: see the debt table in `activeContext.md`.
 
 ## Evolution of decisions (why the product looks the way it does)
