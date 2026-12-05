@@ -2,11 +2,12 @@
 
 **Last updated:** 2026-12-04
 **State of the tree:** `main` at the 1.6.0 commit, released as **`v1.6.0`** with
-`BolsaMonitor-win-x64-1.6.0.zip`. **The web was deployed by hand** right after
-the gates (`cd web; vercel --prod --yes` → `Ready in 31s`,
-`https://bolsa-monitor.vercel.app`), because every fix in this release has a web
-half: the confirmation e-mail, the alert currency, the FX cache header and the
-new warning banner.
+`BolsaMonitor-win-x64-1.6.0.zip`. **The web was deployed by hand twice** —
+`bolsa-monitor-7jn80u6vd` (`Ready in 31s`) right after the gates, and
+`bolsa-monitor-38fz3jtzv` (`Ready in 25s`) once the `/alertas` banner was added —
+both aliased to `https://bolsa-monitor.vercel.app`. Every fix in this release has
+a web half: the confirmation e-mail, the alert currency, the FX cache header and
+the warning banner.
 
 ## Current focus
 

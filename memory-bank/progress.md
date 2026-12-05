@@ -119,8 +119,9 @@ Candidate (optional) work, in rough value order:
 
 ## Current status
 
-- **Web**: deployed with 1.6.0. `vercel --prod --yes` on 2026-12-04
-  (`Build Completed in /vercel/output [17s]`, `Ready in 31s`), aliased to
+- **Web**: deployed with 1.6.0 — two hand deploys on 2026-12-04,
+  `bolsa-monitor-7jn80u6vd` (`Ready in 31s`) and, after the `/alertas` banner,
+  `bolsa-monitor-38fz3jtzv` (`Ready in 25s`), both aliased to
   `https://bolsa-monitor.vercel.app`. Live checks after the deploy:
   `/api/fx` answers **200** with
   `cache-control: public, max-age=30, s-maxage=60, stale-while-revalidate=60`
