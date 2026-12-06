@@ -30,6 +30,7 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | Alert target currency: crypto in the chosen currency, B3 always BRL | ✅ verified in production | `lib/alerts/run.ts`, `app/actions/alerts.ts`, `app/(app)/alertas/page.tsx` + `0003_alert_currency.sql` applied |
 | `/api/fx` fresh enough for a 5-minute client (`s-maxage=60`) | ✅ | `app/api/fx/route.ts` |
 | Warning banner when the server has no e-mail provider | ✅ | `app/(app)/alertas/page.tsx` |
+| Browser notification when an alert fires (1.8.0) | ✅ verified in `next dev` (401 without session) | `app/api/alerts/recent/route.ts`, `components/alerts/alert-notifier.tsx`, `notification-toggle.tsx`, `lib/alerts/run.ts` (`provider='client'`) |
 | Migrations `0001_init.sql`, `0002_favorites.sql` | ✅ (applied manually) | `supabase/migrations/` |
 | Migration `0003_alert_currency.sql` | ✅ applied 2026-12-04 via Management API (PAT) — columns + check constraints confirmed | `supabase/migrations/` |
 
@@ -60,6 +61,10 @@ Legend: ✅ done and verified · 🟡 done, needs a re-check · ⬜ not started
 | `MoneyConverter` (BRL↔USD for alerts) + alert target currency end to end | ✅ 4 new tests | `Core/Formatting/MoneyConverter.cs`, `Core.Tests/MoneyConverterTests.cs`, `Core/Api/RowsJson.cs` |
 | Sidebar with icons + retract button, state per account (2026-12-05) | ✅ verified in `--demo`: open → retracted (88 px, icons only) → real click on Mercado → reopened; reopens already retracted from `preferences.json` | `ViewModels/NavIcons.cs`, `ViewModels/ShellViewModel.cs`, `MainWindow.xaml`, `Core/Preferences/SidebarPreference.cs` |
 | Dark `ToolTip` style (the Windows default balloon is white) | ✅ | `Resources/Theme.xaml` |
+| Alert notification in the Windows tray (1.8.0) | ✅ verified in `--demo`: alert PETR4 above R$ 10 → `1 alerta(s) disparado(s) — notificação enviada.` + live `NotifyIcon` window in the process | `Notifications/WindowsAlertNotifier.cs`, `Core/Alerts/AlertNotification.cs` |
+| Update check, download, install and relaunch (1.8.0) | ✅ verified end to end: 1.8.0 installed → *Verificar* → `Versão 1.8.1 disponível (66,8 MB)` → *Baixar e instalar* → 15 s → `1.8.1.0`; `update.log` with `versao instalada: 1.8.1.0` and `reabrindo` | `Core/Updates/*`, `WindowsUpdateInstaller.cs`, `Views/SettingsView.xaml` |
+| MSI installer, per user, Start Menu shortcut (1.8.0) | ✅ `msiexec /i … /qn` → 0, 307 files, shortcut; `msiexec /x` → 0 and **0 files left** | `desktop/installer/BolsaMonitor.wxs`, `build.ps1` |
+| `REINSTALLMODE=amus` so an upgrade rewrites every file (1.8.1) | ✅ 1.8.1 MSI over the broken 1.8.0 install: `Core.dll` back (401.920 bytes), app opens with and without `--demo` | `desktop/installer/BolsaMonitor.wxs` |
 | Published release `BolsaMonitor-win-x64-1.7.0.zip` | ✅ | GitHub Releases, tag `v1.7.0` no commit `8cd7fcd`, 78.9 MB, 528 entries, zero `.pdb`, `state=uploaded`, release id `470244247`; `.exe` publicado aberto em `--demo` (`FileVersion 1.7.0.0`, botão de retrair funcionando) |
 | Published release `BolsaMonitor-win-x64-1.6.0.zip` | ✅ | GitHub Releases, tag `v1.6.0` — 78.89 MB, 528 entries, `state=uploaded`, release id `469718824`; built from the 1.6.0 commit, the same the tag points at |
 | Published release `BolsaMonitor-win-x64-1.5.0.zip` | ✅ | GitHub Releases, tag `v1.5.0` — 78.89 MB, 528 entries, `state=uploaded`; built from `35a6696` |
@@ -74,11 +79,11 @@ release touches both halves:
 | Web types | `cd web; npx tsc --noEmit` | **exit 0** |
 | Web lint | `cd web; npm run lint` | **exit 0** |
 | Web build | `cd web; npm run build` | **exit 0** — all routes present, `/api/app/dividends` in the map |
-| Desktop tests | `dotnet test desktop/src/BolsaMonitor.Core.Tests` | **122 passed, 0 failed, 0 skipped** (119 on 1.6.0) |
+| Desktop tests | `dotnet test desktop/src/BolsaMonitor.Core.Tests` | **145 passed, 0 failed, 0 skipped** (1.8.x added 23: notification text, `triggered` contract, version/release parsing) |
 
 | Suite | Count | State |
 | --- | --- | --- |
-| `BolsaMonitor.Core.Tests` (xUnit) | **122** | ✅ 122/122 on 2026-12-05 |
+| `BolsaMonitor.Core.Tests` (xUnit) | **145** | ✅ 145/145 on 2026-12-06 |
 | Formatting (`FormattingTests`) | included | ✅ |
 | Portfolio math (`PortfolioCalculatorTests`) | included | ✅ |
 | Alert rules (`AlertEvaluatorTests`) | included | ✅ |
@@ -93,6 +98,8 @@ a renamed JSON field would break production with a green build.
 
 | Tag | Headline |
 | --- | --- |
+| `v1.8.1` | Hotfix do instalador: `REINSTALLMODE=amus` força a reescrita de todos os arquivos no upgrade (a 1.8.0 sobre uma instalação anterior podia apagar o `BolsaMonitor.Core.dll`), e o script da atualização registra a versão instalada e arquivos ausentes antes de reabrir. Só desktop, sem deploy |
+| `v1.8.0` | Alerta avisa **sem e-mail**: notificação do navegador (`/api/alerts/recent` + `AlertNotifier`) e balão na bandeja do Windows (`NotifyIcon`), com `provider='client'` mantendo o claim e o cooldown. Primeiro **instalador `.msi`** per-user e **atualização dentro do app**. Web deployada (`Ready in 34s`) |
 | `v1.7.0` | Menu lateral com ícones e botão para retrair: cada destino ganhou ícone, a barra encolhe de 236 px para 88 px guardando a escolha por conta em `preferences.json`, e o `ToolTip` passou a seguir o tema escuro. Release só do desktop (78.9 MB) |
 | `v1.6.0` | Confirmation e-mail sent by the app on the request's own domain; BTC on the Painel follows the currency preference; crypto alerts stored in the currency they were typed in; FX bar actually refreshes every 5 min (edge cache 60 s) |
 | `v1.5.0` | Windows app refreshes itself every 5 minutes, like the web: silent background reload of the open page + FX ticker, "Atualizado às HH:mm" status, `AutoRefreshMinutes` in `appsettings.json` |
@@ -205,3 +212,28 @@ Candidate (optional) work, in rough value order:
    `/api/app/*`, which calls PostgREST with the **user's** token (no service
    role). The package now carries a single value, `ApiBaseUrl`.
 </content>
+
+## Current status - 1.8.1 (2026-12-06)
+
+Os itens acima descrevem 1.6.0/1.7.0 e continuam válidos; o estado agora é:
+
+- **Web**: deployada com a **1.8.0** — `bolsa-monitor-fznh925lw` (`Ready in 34s`),
+  aliased para `https://bolsa-monitor.vercel.app`. `GET /api/alerts/recent`
+  responde **401** em produção (rota existe, auth cobrada). A 1.8.1 não mudou a
+  web.
+- **Desktop**: **1.8.1 publicada** — tag `v1.8.1`, commit `b128879`, release
+  `471165744` com `BolsaMonitor-win-x64-1.8.1.zip` (78,91 MB) **e**
+  `BolsaMonitor-win-x64-1.8.1.msi` (66,84 MB), ambos `state=uploaded`. A 1.8.0
+  (release `470801274`) trouxe o instalador e o alerta sem e-mail; a 1.8.1
+  corrige o upgrade que apagava `BolsaMonitor.Core.dll`. O corpo da release
+  1.8.0 ganhou um aviso apontando para a 1.8.1.
+- **Auto-update provado de ponta a ponta** (não só compilado): 1.8.0 instalado →
+  *Verificar* → `Versão 1.8.1 disponível (66,8 MB)` → *Baixar e instalar* →
+  **15 s** → `1.8.1.0`; `update.log` com `msiexec saiu com 0`,
+  `versao instalada: 1.8.1.0` e `reabrindo`; janela `Bolsa Monitor` de volta.
+- **Instalador**: `msiexec /i … /qn` → 0 (307 arquivos, atalho no Menu Iniciar);
+  `msiexec /x` → 0 e **0 arquivos**. Instalar 1.8.1 sobre a instalação 1.8.0
+  quebrada restaurou o `Core.dll` (401.920 bytes).
+- **Testes**: **145** (eram 122 na 1.7.0) — 23 novos em
+  `AlertNotificationTests`, `UpdateTests` e no contrato de `triggered`.
+  `dotnet build` sem erros; `tsc`/`eslint`/`next build` verdes na 1.8.0.
