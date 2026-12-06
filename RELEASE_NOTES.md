@@ -1,3 +1,48 @@
+# Versão 1.8.1 — atualização que não deixa o app quebrado
+
+## Por que esta versão existe
+
+A 1.8.0 instalada **por cima** de uma versão anterior podia terminar com arquivos
+faltando: o Windows Installer compara a versão de cada arquivo antes de
+substituí-lo, e boa parte das DLLs do pacote (runtime .NET, SkiaSharp) tem a
+mesma versão entre releases. O resultado, reproduzido aqui, foi um
+`BolsaMonitor.Core.dll` **apagado** e um `BolsaMonitor.Desktop.dll` de **0 byte**:
+o app abria e fechava na hora, sem mensagem.
+
+Instalação limpa sempre funcionou — o defeito era só no caminho de atualização,
+que é justamente o que esta versão estreia.
+
+## O que muda
+
+### 1. O instalador força a reescrita dos arquivos
+
+O `.msi` agora traz `REINSTALLMODE=amus`: numa atualização, **todos** os arquivos
+são reescritos, sem depender da comparação de versão. Instalado por cima da
+1.8.0 quebrada, o pacote 1.8.1 restaurou o `BolsaMonitor.Core.dll` e o app voltou
+a abrir — verificado nesta máquina, nos dois modos (com login e `--demo`).
+
+### 2. A atualização confere o que instalou, e registra
+
+Antes de reabrir o app, o script da atualização verifica se `BolsaMonitor.dll` e
+`BolsaMonitor.Core.dll` existem e não estão vazios, e grava tudo em
+`%LOCALAPPDATA%\BolsaMonitor\updates\update.log`, junto da versão instalada. Se
+algo faltar, o log diz — em vez de o app simplesmente morrer.
+
+## O que **não** muda
+
+- Nada na web: esta versão é só do aplicativo Windows, sem deploy.
+- Alertas, carteira, favoritos, configurações e a atualização automática de 5
+  minutos seguem iguais aos da 1.8.0.
+
+## Verificação
+
+`dotnet build` sem erros e `dotnet test` **145/145**. O `.msi` 1.8.1 foi instalado
+com `msiexec /i … /qn` **sobre a instalação 1.8.0 quebrada**: saída **0**,
+`BolsaMonitor.Core.dll` de volta (401.920 bytes), e o app abriu com e sem
+`--demo`. O pacote foi auditado: 528 arquivos, zero `.pdb`, zero arquivo de 0
+byte.
+
+---
 # Versão 1.8.0 — alertas que avisam de verdade, instalador com atualização automática
 
 ## O que muda para quem usa

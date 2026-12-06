@@ -1,10 +1,38 @@
 # Active Context — Bolsa Monitor
 
-**Last updated:** 2026-12-05
-**State of the tree:** `main`, released as **`v1.8.0`** — primeiro release com
+**Last updated:** 2026-12-06
+**State of the tree:** `main`, released as **`v1.8.1`** — primeiro release com
 **instalador `.msi`** e **atualização dentro do app**, e o primeiro em que o
-alerta avisa sem depender de e-mail. A 1.8.0 tem **as duas metades** (web e
-desktop), então o deploy da Vercel é obrigatório, diferente da 1.7.0.
+alerta avisa sem depender de e-mail. A 1.8.1 é o **hotfix do próprio instalador**
+(detalhe abaixo); a web não mudou desde a 1.8.0, então o deploy da Vercel já
+aconteceu.
+
+## 1.8.1 — o upgrade do MSI apagava arquivos (2026-12-06)
+
+Defeito encontrado **testando a atualização de verdade**, não o build: instalar a
+1.8.0 por cima da 1.7.9 deixou `BolsaMonitor.Core.dll` **ausente** e um
+`BolsaMonitor.Desktop.dll` de **0 byte** (orfão de instalação antiga). O app
+abria e morria em `System.Windows.Markup.XamlParseException` →
+`NotImplementedException` em `Baml2006SchemaContext.ResolveBamlType`, sem
+mensagem para o usuário. Instalação limpa sempre funcionou; só o caminho de
+atualização quebrava.
+
+Causa: o Windows Installer compara a **versão do arquivo** para decidir se
+substitui, e o publish é self-contained — centenas de DLLs do runtime têm a mesma
+versão entre releases, e `AssemblyVersion` fica fixa em `1.0.0.0`.
+
+| Correção | Onde | Por quê |
+| --- | --- | --- |
+| `<Property Id="REINSTALLMODE" Value="amus" />` | `desktop/installer/BolsaMonitor.wxs` | força a reescrita de todos os arquivos no upgrade |
+| verificação pós-instalação no script gerado | `Updates/WindowsUpdateInstaller.cs` | loga `instalacao-incompleta` se `BolsaMonitor.dll`/`Core.dll` faltarem, e a versão instalada antes de reabrir |
+| `.msi` 1.8.1 instalado **sobre** a 1.8.0 quebrada | teste manual | exit **0**, `Core.dll` de volta (401.920 bytes), app abre com e sem `--demo` |
+
+**Não confunda:** `BolsaMonitor.Desktop.dll` de 0 byte é **lixo de instalação
+antiga** (o assembly real é `BolsaMonitor.dll`, 307 KB); a checagem do updater
+olha `BolsaMonitor.dll`, não o orfão. O pacote publicado não tem nenhum arquivo de
+0 byte (auditado: 528 arquivos, 0 `.pdb`).
+
+
 
 ## 1.8.0 — aviso no navegador/Windows, instalador e auto-update (2026-12-05)
 

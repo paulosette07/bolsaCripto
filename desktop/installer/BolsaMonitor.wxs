@@ -5,7 +5,7 @@
   Dois valores entram pelo preprocessador do WiX, definidos pelo script de
   publicação (`desktop/installer/build.ps1`):
 
-    -d Version=1.8.0          versão anunciada e registrada no painel de apps
+    -d Version=1.8.1          versão anunciada e registrada no painel de apps
     -d PublishDir=<caminho>   pasta do `dotnet publish` a empacotar
 
   Escolhas que não devem ser desfeitas sem motivo:
@@ -18,6 +18,8 @@
     transforma cada release numa instalação paralela.
   - `Files Include` colhe a pasta publicada inteira: nada de listar 500 arquivos
     à mão e esquecer um `.dll` na próxima atualização.
+  - `REINSTALLMODE=amus` (ver comentário abaixo): sem ele a atualização deixa
+    arquivos velhos e vazios para trás.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Bolsa Monitor"
@@ -33,6 +35,17 @@
 
     <MajorUpgrade DowngradeErrorMessage="Já existe uma versão mais nova do Bolsa Monitor instalada." />
     <MediaTemplate EmbedCab="yes" />
+
+    <!--
+      `amus` = força a reescrita de TODOS os arquivos na atualização.
+
+      Sem isso o Windows Installer decide arquivo por arquivo se substitui,
+      comparando a versão do arquivo. O publish é self-contained (centenas de
+      DLLs do runtime com a mesma versão entre releases), e a 1.8.0 instalada
+      por cima da 1.7.9 deixou um `BolsaMonitor.Desktop.dll` de 0 byte e apagou
+      o `BolsaMonitor.Core.dll` — o app abria e morria num XamlParseException.
+    -->
+    <Property Id="REINSTALLMODE" Value="amus" />
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsFolder" Name="Programs">
