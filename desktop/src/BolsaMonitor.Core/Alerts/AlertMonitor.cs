@@ -12,7 +12,13 @@ public sealed record AlertRunSummary(
     int Triggered,
     int Sent,
     int Failed,
-    string? LastError = null);
+    string? LastError = null,
+    /// <summary>
+    /// Disparos com direito a aviso na tela. Vem preenchido tanto do motor local
+    /// quanto do servidor (`ApiAlertRunner`), e é daqui que sai a notificação do
+    /// Windows.
+    /// </summary>
+    IReadOnlyList<AlertNotification>? Notifications = null);
 
 /// <summary>
 /// Verifica os alertas ativos do usuário logado e envia e-mail quando a
@@ -29,19 +35,22 @@ public sealed class AlertMonitor : IAlertRunner
     private readonly IUsdRateService _rates;
     private readonly EmailDispatcher _email;
     private readonly ISessionService _session;
+    private readonly IAlertNotifier _notifier;
 
     public AlertMonitor(
         IAlertRepository alerts,
         IMarketService market,
         IUsdRateService rates,
         EmailDispatcher email,
-        ISessionService session)
+        ISessionService session,
+        IAlertNotifier notifier)
     {
         _alerts = alerts;
         _market = market;
         _rates = rates;
         _email = email;
         _session = session;
+        _notifier = notifier;
     }
 
     public async Task<AlertRunSummary> RunOnceAsync(CancellationToken cancellationToken = default)
@@ -60,8 +69,17 @@ public sealed class AlertMonitor : IAlertRunner
             return new AlertRunSummary(0, 0, 0, 0);
         }
 
+        // Duas contas (ou dois alertas da mesma conta) podem pedir o mesmo
+        // ativo. O mapa de cotações é indexado por `Stock:PETR4`, então repetir
+        // o ref estourava `ToDictionary` na primeira cotação duplicada. A
+        // deduplicação é aqui porque é aqui que os alertas viram pedido.
+        var assets = activeAlerts
+            .Select(alert => alert.ToAssetRef())
+            .DistinctBy(asset => $"{asset.AssetType}:{asset.Ticker.ToUpperInvariant()}")
+            .ToList();
+
         var quotes = await _market
-            .GetQuoteMapAsync(activeAlerts.Select(alert => alert.ToAssetRef()), cancellationToken)
+            .GetQuoteMapAsync(assets, cancellationToken)
             .ConfigureAwait(false);
 
         // Um câmbio só atende todos os alertas em dólar desta rodada. Sem ele,
@@ -76,6 +94,7 @@ public sealed class AlertMonitor : IAlertRunner
         var sent = 0;
         var failed = 0;
         string? lastError = null;
+        var notifications = new List<AlertNotification>();
 
         foreach (var alert in activeAlerts)
         {
@@ -125,12 +144,30 @@ public sealed class AlertMonitor : IAlertRunner
                 continue;
             }
 
+            var notification = new AlertNotification(
+                alert.Ticker,
+                assetType,
+                quote.Name,
+                alert.Condition,
+                alert.TargetPrice,
+                currentPrice,
+                alert.TargetDisplayCurrency);
+
             var message = AlertEmailBuilder.Build(recipient, alert, currentPrice, _session.FullName);
             var result = await _email.SendAsync(message, cancellationToken).ConfigureAwait(false);
 
             if (result.Success)
             {
                 sent++;
+                Publish(notifications, notification);
+            }
+            else if (!_email.IsConfigured)
+            {
+                // Sem provedor de e-mail não há como entregar pelo correio — a
+                // notificação do sistema passa a ser o canal. E, como não deu
+                // errado, o claim fica de pé: devolvê-lo faria o mesmo alerta
+                // avisar de novo a cada rodada, ignorando o cooldown.
+                Publish(notifications, notification);
             }
             else
             {
@@ -162,6 +199,13 @@ public sealed class AlertMonitor : IAlertRunner
                 cancellationToken).ConfigureAwait(false);
         }
 
-        return new AlertRunSummary(activeAlerts.Count, triggered, sent, failed, lastError);
+        return new AlertRunSummary(activeAlerts.Count, triggered, sent, failed, lastError, notifications);
+    }
+
+    /// <summary>Entrega o aviso na tela e guarda no resumo da rodada.</summary>
+    private void Publish(List<AlertNotification> collected, AlertNotification notification)
+    {
+        collected.Add(notification);
+        _notifier.Notify(notification);
     }
 }

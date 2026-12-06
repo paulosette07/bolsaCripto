@@ -50,14 +50,40 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
 
+    <!--
+      WinForms entra por um único motivo: `NotifyIcon`, que é como o app mostra
+      a notificação de alerta na bandeja do Windows. O app é unpackaged, então o
+      WinRT (`ToastNotificationManager`) exigiria um atalho no Menu Iniciar que a
+      release em .zip não cria.
+    -->
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <!--
+    `UseWindowsForms` adiciona usings implícitos globais (`System.Windows.Forms` e
+    `System.Drawing`) que colidem com os tipos do WPF usados o dia inteiro aqui —
+    `Application`, `UserControl`, `Brush`, `Color` viram ambíguos. O WinForms é
+    usado num arquivo só (`Notifications/WindowsAlertNotifier.cs`), que importa
+    os dois namespaces explicitamente.
+  -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <PropertyGroup>
+
     <!-- Identidade do executável distribuído na release do GitHub. -->
     <AssemblyName>BolsaMonitor</AssemblyName>
     <RootNamespace>BolsaMonitor.Desktop</RootNamespace>
     <Product>Bolsa Monitor</Product>
     <Company>Bolsa Monitor</Company>
     <Description>Monitor de cotações da B3 e criptomoedas, com carteira e alertas.</Description>
-    <Version>1.7.0</Version>
-    <FileVersion>1.7.0.0</FileVersion>
+    <Version>1.8.0</Version>
+    <FileVersion>1.8.0.0</FileVersion>
+    <!-- O `+hash` do git no InformationalVersion é aceito pelo AppVersion, mas
+         atrapalha quem lê a versão na tela ou no MSI. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
   </PropertyGroup>
 

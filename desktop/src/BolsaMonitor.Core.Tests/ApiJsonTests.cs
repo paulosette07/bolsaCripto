@@ -271,6 +271,63 @@ public sealed class ApiJsonTests
     }
 
     [Fact]
+    public void ParseAlertCheck_le_os_disparos_que_viram_notificacao()
+    {
+        // Contrato do `triggered`: é o que o app usa para mostrar a notificação
+        // do Windows no modo hospedado, onde ele não cota nada localmente.
+        const string json = """
+            {
+              "ok": true,
+              "alertsChecked": 2,
+              "conditionsMet": 2,
+              "emailsSent": 0,
+              "emailsFailed": 0,
+              "notificationsQueued": 2,
+              "triggered": [
+                {
+                  "ticker": "petr4",
+                  "assetType": "stock",
+                  "assetName": "Petrobras PN",
+                  "condition": "above",
+                  "targetPrice": 45,
+                  "currentPrice": 46.2,
+                  "currency": "BRL",
+                  "triggeredAt": "2026-12-05T18:10:00Z"
+                },
+                { "ticker": "BTC", "condition": "below", "targetPrice": 90000, "currentPrice": null },
+                { "ticker": "  ", "targetPrice": 10, "currentPrice": 11 }
+              ]
+            }
+            """;
+
+        var summary = ApiJson.ParseAlertCheck(json);
+
+        Assert.Equal(2, summary.Triggered);
+        Assert.Equal(0, summary.Sent);
+
+        var notification = Assert.Single(summary.Notifications!);
+
+        Assert.Equal("PETR4", notification.Ticker);
+        Assert.Equal(AssetType.Stock, notification.AssetType);
+        Assert.Equal("Petrobras PN", notification.AssetName);
+        Assert.Equal(45m, notification.TargetPrice);
+        Assert.Equal(46.2m, notification.CurrentPrice);
+        Assert.Equal(DisplayCurrency.Brl, notification.Currency);
+    }
+
+    [Fact]
+    public void ParseAlertCheck_sem_triggered_nao_produz_notificacao()
+    {
+        const string json = """
+            { "ok": true, "alertsChecked": 1, "conditionsMet": 0, "emailsSent": 0, "emailsFailed": 0 }
+            """;
+
+        var summary = ApiJson.ParseAlertCheck(json);
+
+        Assert.Empty(summary.Notifications!);
+    }
+
+    [Fact]
     public void ParseAlertCheck_junta_os_erros_parciais()
     {
         const string json = """

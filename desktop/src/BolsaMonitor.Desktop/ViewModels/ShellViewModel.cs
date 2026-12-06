@@ -5,6 +5,7 @@ using BolsaMonitor.Core.Alerts;
 using BolsaMonitor.Core.Data;
 using BolsaMonitor.Core.Options;
 using BolsaMonitor.Core.Preferences;
+using BolsaMonitor.Core.Updates;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -61,6 +62,7 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly SettingsViewModel _settings;
     private readonly DisplayCurrencyPreference _preference;
     private readonly SidebarPreference _sidebarPreference;
+    private readonly IUpdateService _updates;
 
     public ShellViewModel(
         AppOptions options,
@@ -73,7 +75,8 @@ public sealed partial class ShellViewModel : ObservableObject
         AlertsViewModel alerts,
         SettingsViewModel settings,
         DisplayCurrencyPreference preference,
-        SidebarPreference sidebarPreference)
+        SidebarPreference sidebarPreference,
+        IUpdateService updates)
     {
         _options = options;
         _gateway = gateway;
@@ -86,6 +89,7 @@ public sealed partial class ShellViewModel : ObservableObject
         _settings = settings;
         _preference = preference;
         _sidebarPreference = sidebarPreference;
+        _updates = updates;
 
         NavItems = new ObservableCollection<NavItem>
         {
@@ -244,10 +248,38 @@ public sealed partial class ShellViewModel : ObservableObject
         // No modo hospedado quem envia o e-mail é o servidor, então a ausência
         // de Resend/SMTP aqui não é problema — avisar seria ruído.
         _alerts.SetEmailWarning(!_options.UseHostedApi && !_options.IsEmailConfigured
-            ? "E-mail não configurado: os alertas não serão enviados até você preencher ResendApiKey ou Smtp no appsettings.json."
+            ? "E-mail não configurado: os alertas ainda aparecem na área de notificação do Windows, mas o e-mail não sai até você preencher ResendApiKey ou Smtp no appsettings.json."
             : null);
 
         await Task.WhenAll(RateTicker.RefreshAsync(), CurrentPage.LoadAsync()).ConfigureAwait(true);
+
+        // Uma consulta só, fora do caminho crítico: se houver versão nova, o
+        // aviso aparece no rodapé e a tela de Configurações já sabe o que baixar.
+        _ = AnnouncePendingUpdateAsync();
+    }
+
+    /// <summary>
+    /// Procura versão nova em silêncio. Falha de rede ou rate limit do GitHub não
+    /// vira mensagem: o usuário não pediu nada ainda, e a tela de Configurações
+    /// tem o botão que mostra o erro quando ele pedir.
+    /// </summary>
+    private async Task AnnouncePendingUpdateAsync()
+    {
+        try
+        {
+            var release = await _updates.FindLatestAsync().ConfigureAwait(true);
+
+            if (release is null || !release.Version.IsNewerThan(_updates.InstalledVersion))
+            {
+                return;
+            }
+
+            ToastMessage = $"Versão {release.Version} disponível — veja Configurações para atualizar.";
+        }
+        catch
+        {
+            // Sem internet, 403 de rate limit: segue a vida sem avisar.
+        }
     }
 
     [RelayCommand]
@@ -437,14 +469,20 @@ public sealed partial class ShellViewModel : ObservableObject
         {
             var summary = await _monitor.RunOnceAsync().ConfigureAwait(true);
 
+            // `Notifications` são os disparos que viraram aviso na área de
+            // notificação. Pode haver alerta entregue sem e-mail (servidor sem
+            // provedor configurado), e aí `Sent` fica em zero.
+            var notified = summary.Notifications?.Count ?? 0;
+
             AlertStatus = summary switch
             {
                 { Failed: > 0 } => $"Falha ao enviar: {summary.LastError}",
                 { Sent: > 0 } => $"{summary.Sent} alerta(s) enviado(s) agora.",
+                _ when notified > 0 => $"{notified} alerta(s) disparado(s) — notificação enviada.",
                 _ => $"Alertas em dia · verificado {DateTimeOffset.Now:HH:mm}"
             };
 
-            if (summary.Sent > 0 || announce)
+            if (summary.Sent > 0 || notified > 0 || announce)
             {
                 ToastMessage = AlertStatus;
             }

@@ -1,3 +1,71 @@
+# Versão 1.8.0 — alertas que avisam de verdade, instalador com atualização automática
+
+## O que muda para quem usa
+
+### 1. O alerta avisa mesmo sem e-mail
+
+Antes, o alerta só saía por e-mail — e o servidor está sem provedor configurado, então o disparo
+morria em silêncio. Agora ele chega em três canais:
+
+- **Navegador**: em `/alertas` há um botão **Ativar notificações**. Com a permissão dada, o app avisa
+  na área de notificação do sistema sempre que um alerta dispara, em qualquer página aberta. Clicar no
+  aviso leva direto para a lista.
+- **Windows**: o app mostra um balão na bandeja do sistema, com o ativo, o alvo e o preço no momento.
+  Duplo clique no ícone traz a janela de volta.
+- **E-mail**: continua igual, e volta a funcionar sozinho no dia em que houver um provedor
+  configurado no servidor.
+
+O histórico em `/alertas` passou a marcar o canal: **notificado** quando saiu por aviso do sistema,
+**enviado** quando saiu por e-mail.
+
+### 2. O alerta não repete a cada cinco minutos
+
+Quando não havia e-mail, cada verificação de 5 minutos registrava uma falha nova — o histórico enchia
+de ruído e o mesmo alerta nunca respeitava o intervalo escolhido. Agora, sem provedor de e-mail, o
+disparo é considerado entregue pelo canal do sistema e o cooldown vale normalmente.
+
+### 3. Instalador do Windows, com atualização dentro do app
+
+Até aqui o app era um `.zip` para extrair à mão. Esta versão traz um **instalador `.msi`**:
+
+- instala em `%LOCALAPPDATA%\Programs\Bolsa Monitor`, **sem pedir senha de administrador**;
+- cria atalho no Menu Iniciar e aparece em "Aplicativos instalados", com desinstalador;
+- instalar uma versão nova substitui a anterior (mesmo `UpgradeCode`), sem duas cópias convivendo.
+
+E, em **Configurações → Versão e atualizações**, o app mostra a versão instalada e um botão
+**Verificar**: se houver versão publicada mais nova, ele mostra o tamanho e as notas e oferece
+**Baixar e instalar**. O download vai para `%LOCALAPPDATA%\BolsaMonitor\updates`, o app fecha, o
+instalador roda em silêncio e o app reabre já atualizado. Ao abrir, o app consulta a versão mais nova
+uma vez e avisa no rodapé — sem travar a abertura e sem incomodar se estiver sem internet.
+
+O `.zip` continua publicado para quem prefere não instalar; nesse caso a atualização extrai o pacote
+por cima da pasta atual.
+
+## O que **não** muda (de propósito)
+
+- B3 em reais, cripto na preferência; nada é somado entre moedas.
+- Navegação, telas e atualização automática de 5 minutos seguem iguais.
+- Nenhuma migração de banco nesta versão: `alert_events.provider` é `text` livre, então o novo valor
+  `client` entra sem DDL. A web, porém, **mudou** (rota nova e a página `/alertas`), então precisa de
+  deploy.
+
+## Verificação
+
+`dotnet build` sem erros; `dotnet test` **145/145** (23 novos: 4 do texto da notificação, 2 do
+contrato `triggered` e 17 de versão/release). `tsc --noEmit`, `eslint .` e `next build` limpos, com
+`/api/alerts/recent` no mapa de rotas.
+
+- **Desktop, binário `--demo`**: criar um alerta de PETR4 acima de R$ 10 e clicar em *Verificar agora*
+  mostrou `1 alerta(s) disparado(s) — notificação enviada.` e a janela do `NotifyIcon` viva no
+  processo (o balão saiu).
+- **Web em `next dev`**: `/api/alerts/recent` responde **401** com `{"events":[],"serverTime":…}` sem
+  sessão, e `/alertas` responde **307** para `/login`.
+- **Instalador**: `msiexec /i … /qn` terminou com **0**, deixou 307 arquivos em
+  `%LOCALAPPDATA%\Programs\Bolsa Monitor` e o atalho no Menu Iniciar; o app instalado abriu em
+  `--demo` mostrando `Versão 1.8.0 instalada` e o botão *Verificar* habilitado; `msiexec /x … /qn`
+  terminou com **0** e não sobrou arquivo nem atalho.
+
+---
 # Versão 1.7.0 — menu lateral com ícones e botão para retrair
 
 ## O que muda para quem usa

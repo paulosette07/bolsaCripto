@@ -203,6 +203,61 @@
                 </Border>
 
                 <StackPanel Grid.Column="1" Margin="7,0,0,0">
+                    <!-- Versão e atualizações -->
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel>
+                                    <TextBlock Text="Versão e atualizações" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Text="{Binding InstalledVersionText}"
+                                               Style="{StaticResource Caption}"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+
+                                <Border Grid.Column="1"
+                                        Background="{StaticResource UpSoftBrush}"
+                                        CornerRadius="10"
+                                        Padding="8,2"
+                                        VerticalAlignment="Center"
+                                        Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVisible}}">
+                                    <TextBlock Text="NOVA"
+                                               FontSize="9"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource UpBrush}" />
+                                </Border>
+                            </Grid>
+
+                            <TextBlock Text="{Binding UpdateStatus}"
+                                       Style="{StaticResource Caption}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,8" />
+
+                            <TextBlock Text="{Binding UpdateNotes}"
+                                       Style="{StaticResource Caption}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,10"
+                                       Visibility="{Binding UpdateNotes, Converter={StaticResource NullToVisible}}" />
+
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Verificar"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Command="{Binding CheckForUpdatesCommand}"
+                                        IsEnabled="{Binding IsUpdateBusy, Converter={StaticResource InverseBool}}"
+                                        Margin="0,0,8,0" />
+                                <Button Content="Baixar e instalar"
+                                        Style="{StaticResource PrimaryButton}"
+                                        Command="{Binding InstallUpdateCommand}"
+                                        IsEnabled="{Binding CanInstallUpdate}"
+                                        Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVisible}}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Atualização -->
                     <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                         <StackPanel>

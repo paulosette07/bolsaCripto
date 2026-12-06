@@ -2,6 +2,7 @@ import { LogOut } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { signOutAction } from '@/app/actions/auth';
+import { AlertNotifier } from '@/components/alerts/alert-notifier';
 import { BrandLockup, BrandMark } from '@/components/brand/logo';
 import type { FxSnapshotJson } from '@/lib/market/fx-snapshot';
 
@@ -25,6 +26,12 @@ export function AppShell({ children, userEmail, userName, fx }: AppShellProps) {
 
   return (
     <div className="min-h-dvh">
+      {/*
+        Vigia de alertas: fica no casco, não na tela de Alertas, para o aviso
+        chegar também em quem está no Painel ou no Mercado. Não desenha nada.
+      */}
+      <AlertNotifier />
+
       {/* ---------- Faixa fixa do dólar (todas as telas) ---------- */}
       <FxBar fx={fx} note="Câmbio comercial · atualiza a cada 5 min" />
 

@@ -10,7 +10,10 @@ using BolsaMonitor.Core.News;
 using BolsaMonitor.Core.Options;
 using BolsaMonitor.Core.Persistence;
 using BolsaMonitor.Core.Preferences;
+using BolsaMonitor.Core.Updates;
 using BolsaMonitor.Desktop.Demo;
+using BolsaMonitor.Desktop.Notifications;
+using BolsaMonitor.Desktop.Updates;
 using BolsaMonitor.Desktop.ViewModels;
 using BolsaMonitor.Desktop.Views;
 
@@ -183,6 +186,20 @@ public partial class App : Application
         services.AddSingleton<SidebarPreference>();
         services.AddSingleton<EmailDispatcher>();
         services.AddSingleton<RateTickerViewModel>();
+
+        // Notificação de alerta no Windows (ícone da bandeja + balão). Comum aos
+        // três modos — inclusive no demo, onde é o único canal que mostra o
+        // disparo sem e-mail configurado.
+        services.AddSingleton<IAlertNotifier, WindowsAlertNotifier>();
+
+        // Atualização do app: consulta as releases do GitHub e, quando o usuário
+        // manda, baixa e entrega para um script que espera este processo sair —
+        // o `.exe` em uso não é substituível.
+        services.AddSingleton(new UpdateOptions());
+        services.AddSingleton<IUpdateService>(provider => new GitHubUpdateService(
+            new HttpClient { Timeout = TimeSpan.FromSeconds(30) },
+            provider.GetRequiredService<UpdateOptions>()));
+        services.AddSingleton<IUpdateInstaller, WindowsUpdateInstaller>();
 
         if (isDemo)
         {

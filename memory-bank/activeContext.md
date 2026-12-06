@@ -1,15 +1,116 @@
 # Active Context — Bolsa Monitor
 
 **Last updated:** 2026-12-05
-**State of the tree:** `main` at `8cd7fcd`, released as **`v1.7.0`**
-(release `470244247`, `BolsaMonitor-win-x64-1.7.0.zip`, 78.9 MB). Release **só
-do desktop**: nenhuma rota ou página web mudou, então não houve deploy da Vercel
-nesta versão. Para referência, a 1.6.0 **foi publicada na web à mão duas vezes** —
-`bolsa-monitor-7jn80u6vd` (`Ready in 31s`) right after the gates, and
-`bolsa-monitor-38fz3jtzv` (`Ready in 25s`) once the `/alertas` banner was added —
-both aliased to `https://bolsa-monitor.vercel.app`. Every fix in this release has
-a web half: the confirmation e-mail, the alert currency, the FX cache header and
-the warning banner.
+**State of the tree:** `main`, released as **`v1.8.0`** — primeiro release com
+**instalador `.msi`** e **atualização dentro do app**, e o primeiro em que o
+alerta avisa sem depender de e-mail. A 1.8.0 tem **as duas metades** (web e
+desktop), então o deploy da Vercel é obrigatório, diferente da 1.7.0.
+
+## 1.8.0 — aviso no navegador/Windows, instalador e auto-update (2026-12-05)
+
+Pedido do usuário, em duas partes: (a) os alertas precisam avisar — o projeto
+está sem provedor de e-mail desde sempre, então o disparo morria em silêncio;
+(b) publicar de verdade (Vercel, Supabase, GitHub, release) e, se possível,
+instalador com atualização automática.
+
+### 1. Canal de aviso (web + desktop)
+
+| Peça | Onde | Papel |
+| --- | --- | --- |
+| `AlertTrigger` + `notificationsQueued` + `triggered[]` | `web/lib/alerts/run.ts` | o resumo diz **quais** alertas dispararam |
+| `provider = 'client'` | `web/lib/alerts/run.ts` | sem e-mail: claim **mantido**, evento `sent` |
+| `GET /api/alerts/recent` | `web/app/api/alerts/recent/route.ts` | polling por cookie, `since`/`limit` |
+| `AlertNotifier` | `web/components/alerts/alert-notifier.tsx` | 60 s no `AppShell` → `new Notification` |
+| `NotificationToggle` | `web/components/alerts/notification-toggle.tsx` | permissão no clique, `useSyncExternalStore` |
+| `AlertNotification` + `IAlertNotifier` | `Core/Alerts/AlertNotification.cs` | título/corpo testáveis |
+| `WindowsAlertNotifier` | `Desktop/Notifications/WindowsAlertNotifier.cs` | `NotifyIcon.ShowBalloonTip` |
+| `AlertCheckPayload.Triggered` | `Core/Api/*` | desktop hospedado lê os disparos |
+
+### 2. Instalador e atualização
+
+| Peça | Onde | Papel |
+| --- | --- | --- |
+| `AppVersion` | `Core/Updates/AppVersion.cs` | parse `v1.8.0`/`1.8.0+hash`, `CompareTo` |
+| `UpdateRelease` / `UpdateReleaseParser` | `Core/Updates/` | JSON de `releases/latest` → modelo; msi > zip, só `win-x64` |
+| `GitHubUpdateService` | `Core/Updates/GitHubUpdateService.cs` | `User-Agent` (sem ele = 403), download com progresso |
+| `UpdateOptions` | `Core/Updates/UpdateOptions.cs` | repositório fixo, pasta `%LOCALAPPDATA%\BolsaMonitor\updates` |
+| `WindowsUpdateInstaller` | `Desktop/Updates/WindowsUpdateInstaller.cs` | gera `.ps1` que espera o PID, roda `msiexec /qn` (ou extrai zip) e reabre |
+| Card "Versão e atualizações" | `SettingsView.xaml` + `SettingsViewModel` | versão instalada, *Verificar*, *Baixar e instalar* |
+| `AnnouncePendingUpdateAsync` | `ShellViewModel` | consulta única ao abrir; toast se houver versão nova |
+| `BolsaMonitor.wxs` + `build.ps1` | `desktop/installer/` | MSI per-user, atalho no Menu Iniciar, `Files Include` colhe o publish |
+| `--accept-osmf` | — | **WiX 7 exige EULA do OSMF; 4.0.5 não tem `Files`; o parque é WiX 5.0.2** |
+
+**Decisões que são fáceis de desfazer sem querer:**
+
+- Sem provedor de e-mail o disparo **não é falha**: `provider='client'`,
+  `status='sent'`, claim de pé. Antes o claim voltava e cada 5 min criava um
+  evento `failed` novo.
+- `requestPermission()` só dentro de gesto — nada de pedir em efeito. O vigia
+  só consulta com permissão + preferência, e a primeira consulta só marca o
+  horário (histórico não vira notificação).
+- `NotifyIcon`, não WinRT: app **unpackaged**. `UseWindowsForms` traz usings
+  implícitos que colidem com WPF → `<Using Remove>` de WinForms e Drawing.
+- `UpgradeCode` do MSI é **imutável**: trocar cria instalação paralela em vez de
+  atualizar. `Scope="perUser"` + `%LOCALAPPDATA%\Programs` = instala sem UAC.
+- O motor deduplica ativos (`DistinctBy`) e o demo monta o dicionário com
+  `GroupBy`: dois alertas do mesmo ticker estouravam `ToDictionary`.
+- `IncludeSourceRevisionInInformationalVersion=false`: mantém a versão legível e
+  igual ao nome do MSI (o parser aceita `+hash`, mas o `wix build` compara texto).
+
+**Verificado:** `dotnet test` **145/145** (23 novos), `tsc`/`eslint`/`next build`
+limpos (`/api/alerts/recent` no mapa). No `--demo`: alerta PETR4 acima de R$ 10 →
+*Verificar agora* → `1 alerta(s) disparado(s) — notificação enviada.` + janela do
+`NotifyIcon` viva. Em `next dev`: `/api/alerts/recent` **401**, `/alertas`
+**307**. No MSI instalado (307 arquivos, atalho): app abre em `--demo` com
+`Versão 1.8.0 instalada`; `msiexec /x` deixa **0** arquivos.
+
+## Aviso de alerta no navegador e no Windows (2026-12-05)
+
+Pedido do usuário: os alertas só existiam por e-mail — e o projeto está **sem
+provedor de e-mail** desde sempre (`isEmailConfigured()` falso), então o aviso
+não chegava a ninguém. Agora o disparo chega ao cliente: **notificação do
+navegador** na web e **balão do Windows** no app.
+
+| Peça | Onde | Papel |
+| --- | --- | --- |
+| `AlertTrigger` + `notificationsQueued` + `triggered[]` | `web/lib/alerts/run.ts` | o resumo da rodada passa a listar **quais** alertas dispararam |
+| `provider = 'client'` | `web/lib/alerts/run.ts` | disparo sem e-mail: claim **mantido** e evento `sent` para os clientes lerem |
+| `GET /api/alerts/recent` | `web/app/api/alerts/recent/route.ts` | polling por cookie de sessão, `since`/`limit`, só `status = 'sent'`, devolve `serverTime` |
+| `AlertNotifier` | `web/components/alerts/alert-notifier.tsx` | montado no `AppShell`: consulta a cada 60 s e chama `new Notification(...)` |
+| `NotificationToggle` | `web/components/alerts/notification-toggle.tsx` | pede permissão no clique (gesto obrigatório), guarda a preferência em `localStorage` |
+| `lib/alerts/notifications.ts` / `notification-preference.ts` | `web/lib/alerts/` | texto da notificação e preferência, ambos puros |
+| `AlertNotification` + `IAlertNotifier` | `Core/Alerts/AlertNotification.cs` | título/corpo formatados no Core (testável sem janela) |
+| `WindowsAlertNotifier` | `Desktop/Notifications/WindowsAlertNotifier.cs` | `NotifyIcon.ShowBalloonTip` no Dispatcher do WPF |
+| `AlertCheckPayload.Triggered` | `Core/Api/ApiContracts.cs` + `ApiJson` | o desktop hospedado lê os disparos do servidor |
+
+**Decisões que são fáceis de desfazer sem querer:**
+
+- Sem provedor de e-mail o disparo **não é falha**: grava `provider = 'client'`,
+  `status = 'sent'` e o claim fica de pé. Antes o claim era devolvido e cada
+  rodada de 5 min criava um evento `failed` novo — spam puro.
+- `Notification.requestPermission()` só vale dentro de gesto do usuário, então
+  nada de pedir permissão em efeito. O vigia só consulta com permissão concedida
+  **e** preferência ligada.
+- Primeira consulta do vigia (e ao reativar) só grava a marca do horário do
+  servidor: histórico não vira notificação. Ids já mostrados ficam em
+  `localStorage` para não repetir ao recarregar.
+- `useSyncExternalStore` no painel de permissão (o dono do estado é o navegador):
+  `useState` + `useEffect` gerava render em cascata e o ESLint reprova.
+- `NotifyIcon` e não WinRT: o app é **unpackaged**, sem AUMID nem atalho no Menu
+  Iniciar. `UseWindowsForms` traz usings implícitos que colidem com WPF —
+  `<Using Remove="System.Windows.Forms" />` e `System.Drawing` são obrigatórios.
+- O motor agora **deduplica** os ativos antes de cotar (`DistinctBy` em
+  `AlertMonitor`) e o demo monta o dicionário com `GroupBy` (`ToMap`): dois
+  alertas do mesmo ticker estouravam `ToDictionary` com `Stock:PETR4`.
+
+**Verificado:** `dotnet test` **128/128** (6 novos: 4 em `AlertNotificationTests`,
+2 no contrato de `triggered`); `tsc --noEmit`, `eslint .` e `next build` limpos
+com `/api/alerts/recent` no mapa. No binário `--demo`, por UI Automation: criar
+alerta PETR4 acima de R$ 10 e clicar *Verificar agora* → mensagem
+`1 alerta(s) disparado(s) — notificação enviada.` e a janela
+`WindowsForms10.Window.0.app...` do `NotifyIcon` viva no processo (o balão saiu).
+Em `next dev`: `/api/alerts/recent` responde **401** com
+`{"events":[],"serverTime":...}` e `/alertas` responde **307** para `/login`.
 
 ## Current focus
 

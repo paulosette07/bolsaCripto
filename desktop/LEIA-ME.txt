@@ -1,13 +1,32 @@
 BOLSA MONITOR - APLICATIVO PARA WINDOWS 10/11 (64 BITS)
 ======================================================
 
-1. COMO ABRIR
--------------
-Extraia o arquivo .zip em uma pasta e execute "BolsaMonitor.exe".
-Nao rode de dentro do .zip e nao e preciso instalar o .NET: o pacote e
-self-contained.
+1. COMO INSTALAR
+----------------
+Duas formas, escolha uma:
 
-2. COMO ENTRAR
+  INSTALADOR (.msi) - recomendado
+    De duplo clique em "BolsaMonitor-win-x64-1.8.0.msi". Ele instala em
+    %LOCALAPPDATA%\Programs\Bolsa Monitor, cria o atalho no Menu Iniciar e
+    aparece em "Aplicativos instalados". NAO pede senha de administrador.
+
+  PACOTE (.zip) - sem instalar
+    Extraia o .zip em uma pasta e execute "BolsaMonitor.exe". Nao rode de
+    dentro do .zip.
+
+Nos dois casos nao e preciso instalar o .NET: o pacote e self-contained.
+
+2. COMO ATUALIZAR
+-----------------
+Com o app aberto, va em Configuracoes -> Versao e atualizacoes e clique em
+"Verificar". Se houver versao nova, o botao "Baixar e instalar" baixa, fecha o
+app, instala por cima e reabre - sem precisar desinstalar nada e sem perder
+sua conta, carteira ou alertas (ficam no servidor).
+
+O app tambem consulta a versao nova ao abrir e avisa no rodape quando existir.
+Sem internet, ele simplesmente segue funcionando.
+
+3. COMO ENTRAR
 --------------
 Use a MESMA CONTA do site https://bolsa-monitor.vercel.app (e-mail e senha).
 Nao existe cadastro separado para o desktop: a conta e uma so, e a carteira,
@@ -26,7 +45,7 @@ carteira, alertas e o dolar do rodape. O horario da ultima leitura aparece na
 barra lateral ("Atualizado as 14:32 - a cada 5 min"). Nada do que voce estiver
 digitando se perde, e minimizar a janela pausa a atualizacao.
 
-3. O QUE O APP NAO CARREGA
+4. O QUE O APP NAO CARREGA
 --------------------------
 Nenhuma chave: nem token da Brapi, nem chave da CoinGecko, nem credencial de
 e-mail (Resend/SMTP), nem o endereco e a chave do Supabase. Cotacoes,
@@ -36,7 +55,7 @@ carteira, os favoritos, os alertas e o envio de e-mail tambem passam por ele.
 Quem fala com o banco e o servidor. O app se identifica com o token da SUA
 sessao, que e seu e expira sozinho.
 
-4. O QUE E SALVO NO SEU COMPUTADOR
+5. O QUE E SALVO NO SEU COMPUTADOR
 ----------------------------------
   - os tokens da sua sessao (acesso e renovacao), para nao pedir senha a cada
     abertura. Ficam cifrados pelo Windows (DPAPI) e so o seu usuario da maquina
@@ -48,14 +67,14 @@ sessao, que e seu e expira sozinho.
 
 Ao clicar em "Sair" a sessao gravada e apagada.
 
-5. MODOS ALTERNATIVOS (opcional)
+6. MODOS ALTERNATIVOS (opcional)
 --------------------------------
   --demo       abre com dados ficticios, sem rede e sem login.
   modo direto  crie um appsettings.json ao lado do executavel com
                "ApiBaseUrl": "" e as chaves dos provedores. Veja
                appsettings.example.json.
 
-6. PROBLEMAS COMUNS
+7. PROBLEMAS COMUNS
 -------------------
   "E-mail ou senha incorretos"   confira a senha no site; a conta e a mesma.
   "Confirme seu e-mail"          abra o link enviado no cadastro (veja o spam).

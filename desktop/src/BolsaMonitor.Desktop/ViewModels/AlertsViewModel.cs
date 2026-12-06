@@ -79,7 +79,8 @@ public sealed partial class AlertsViewModel : PageViewModel
 
     public override string Title => "Alertas";
 
-    public override string Subtitle => "Um e-mail é enviado quando o ativo cruza o preço-alvo.";
+    public override string Subtitle =>
+        "Avisamos na área de notificação quando o ativo cruza o preço-alvo.";
 
     public ObservableCollection<AlertItem> Alerts { get; } = new();
 
@@ -356,10 +357,16 @@ public sealed partial class AlertsViewModel : PageViewModel
         {
             var summary = await _monitor.RunOnceAsync(CancellationToken.None).ConfigureAwait(true);
 
+            // `Notifications` é o que virou aviso na área de notificação — pode
+            // haver disparo sem e-mail (servidor sem provedor configurado), e
+            // nesse caso `Sent` fica em zero mesmo com alerta entregue.
+            var notified = summary.Notifications?.Count ?? 0;
+
             RunMessage = summary switch
             {
                 { Failed: > 0 } => $"Falha ao enviar {summary.Failed} e-mail(s): {summary.LastError}",
                 { Sent: > 0 } => $"{summary.Sent} alerta(s) disparado(s) — e-mail enviado.",
+                _ when notified > 0 => $"{notified} alerta(s) disparado(s) — notificação enviada.",
                 { Checked: 0 } => "Nenhum alerta ativo para verificar.",
                 _ => $"{summary.Checked} alerta(s) verificado(s), nenhum atingiu o alvo."
             };

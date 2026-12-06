@@ -69,7 +69,7 @@ public sealed class DemoMarketService : IMarketService
     {
         var quotes = await GetQuotesAsync(assets, cancellationToken).ConfigureAwait(false);
 
-        return quotes.ToDictionary(quote => quote.Key, quote => quote, StringComparer.OrdinalIgnoreCase);
+        return ToMap(quotes);
     }
 
     /// <summary>
@@ -93,7 +93,7 @@ public sealed class DemoMarketService : IMarketService
             }
         }
 
-        return quotes.ToDictionary(quote => quote.Key, quote => quote, StringComparer.OrdinalIgnoreCase);
+        return ToMap(quotes);
     }
 
     public async Task<Quote?> GetSingleQuoteAsync(AssetRef asset, CancellationToken cancellationToken = default)
@@ -194,6 +194,16 @@ public sealed class DemoMarketService : IMarketService
 
         return Task.FromResult<IReadOnlyList<AssetSearchResult>>(results);
     }
+
+    /// <summary>
+    /// Indexa por `Stock:PETR4`. O `ToDictionary` cru estourava quando o pedido
+    /// trazia o mesmo ativo duas vezes (dois alertas, dois favoritos, carteira +
+    /// favorito) — aqui o primeiro vence e a tela continua abrindo.
+    /// </summary>
+    private static Dictionary<string, Quote> ToMap(IEnumerable<Quote> quotes) =>
+        quotes
+            .GroupBy(quote => quote.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
     private static DemoAsset? Find(string ticker, AssetType assetType) =>
         Catalog.FirstOrDefault(asset =>

@@ -5,6 +5,8 @@ using BolsaMonitor.Core.Market;
 using BolsaMonitor.Core.Models;
 using BolsaMonitor.Core.Options;
 using BolsaMonitor.Core.Preferences;
+using BolsaMonitor.Core.Updates;
+using BolsaMonitor.Desktop.Updates;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -35,28 +37,43 @@ public sealed partial class CurrencyPreferenceOption : ObservableObject
 }
 
 /// <summary>
-/// Configurações — a tela que faltava para ficar em pé com a web.
-///
-/// Três informações, na mesma ordem da página `/configuracoes`:
+/// Configurações — moeda, câmbio, versão do app e como as moedas funcionam.
 ///
 ///  1. **moeda da cripto**: a escolha grava em <see cref="DisplayCurrencyPreference"/>
 ///     e vale imediatamente em Mercado, Painel e Carteira;
-///  2. **câmbio**: a taxa que as conversões usam, com fonte e data de referência;
-///  3. **como as moedas funcionam**: o que muda e o que nunca muda.
+///  2. **atualizações**: a versão instalada, a consulta ao GitHub e o botão que
+///     baixa, aplica e reabre o app;
+///  3. **câmbio**: a taxa que as conversões usam, com fonte e data de referência;
+///  4. **como as moedas funcionam**: o que muda e o que nunca muda.
 ///
 /// A B3 não é afetada por nada aqui — ações e FIIs seguem em reais.
 /// </summary>
 public sealed partial class SettingsViewModel : PageViewModel
 {
+    /// <summary>Quantas linhas das notas da release cabem no card.</summary>
+    private const int MaxNoteLines = 6;
+
     private readonly DisplayCurrencyPreference _preference;
     private readonly IUsdRateService _usdRate;
     private readonly AppOptions _options;
+    private readonly IUpdateService _updates;
+    private readonly IUpdateInstaller _installer;
 
-    public SettingsViewModel(DisplayCurrencyPreference preference, IUsdRateService usdRate, AppOptions options)
+    /// <summary>Release encontrada na última consulta; nula antes de consultar.</summary>
+    private UpdateRelease? _latest;
+
+    public SettingsViewModel(
+        DisplayCurrencyPreference preference,
+        IUsdRateService usdRate,
+        AppOptions options,
+        IUpdateService updates,
+        IUpdateInstaller installer)
     {
         _preference = preference;
         _usdRate = usdRate;
         _options = options;
+        _updates = updates;
+        _installer = installer;
 
         CurrencyOptions = new ObservableCollection<CurrencyPreferenceOption>
         {
@@ -101,6 +118,34 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     [ObservableProperty]
     private string? _savedMessage;
+
+    /// <summary>Versão do executável em execução, do jeito que o release anuncia.</summary>
+    public string InstalledVersionText => $"Versão {_updates.InstalledVersion} instalada";
+
+    [ObservableProperty]
+    private string _updateStatus = "Verifique se existe versão nova do Bolsa Monitor.";
+
+    [ObservableProperty]
+    private string? _updateNotes;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanInstallUpdate))]
+    private bool _hasUpdate;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanInstallUpdate))]
+    [NotifyPropertyChangedFor(nameof(IsUpdateBusy))]
+    private bool _isCheckingUpdate;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanInstallUpdate))]
+    [NotifyPropertyChangedFor(nameof(IsUpdateBusy))]
+    private bool _isInstallingUpdate;
+
+    /// <summary>Só dá para baixar quando há versão nova e nada está em curso.</summary>
+    public bool CanInstallUpdate => HasUpdate && !IsCheckingUpdate && !IsInstallingUpdate;
+
+    public bool IsUpdateBusy => IsCheckingUpdate || IsInstallingUpdate;
 
     /// <summary>
     /// Como as telas se atualizam. O número vem do mesmo `AutoRefreshMinutes` que
@@ -171,6 +216,101 @@ public sealed partial class SettingsViewModel : PageViewModel
     [RelayCommand]
     private Task RefreshAsync() => LoadAsync();
 
+    /// <summary>
+    /// Consulta o GitHub e diz se a versão instalada ficou para trás. Silenciosa
+    /// por natureza: o resultado aparece no texto do card, sem caixa de diálogo.
+    /// </summary>
+    [RelayCommand]
+    private async Task CheckForUpdatesAsync()
+    {
+        if (IsUpdateBusy)
+        {
+            return;
+        }
+
+        IsCheckingUpdate = true;
+        UpdateStatus = "Consultando a versão mais recente…";
+        UpdateNotes = null;
+
+        try
+        {
+            var release = await _updates.FindLatestAsync().ConfigureAwait(true);
+            _latest = release;
+
+            if (release is null)
+            {
+                HasUpdate = false;
+                UpdateStatus = "Nenhuma versão publicada foi encontrada.";
+
+                return;
+            }
+
+            if (!release.Version.IsNewerThan(_updates.InstalledVersion))
+            {
+                HasUpdate = false;
+                UpdateStatus = release.Version == _updates.InstalledVersion
+                    ? $"Você está na versão mais recente ({release.Version})."
+                    : $"Sua versão ({_updates.InstalledVersion}) é mais nova que a publicada ({release.Version}).";
+
+                return;
+            }
+
+            if (release.PreferredAsset is not { } asset)
+            {
+                HasUpdate = false;
+                UpdateStatus = $"A versão {release.Version} existe, mas sem instalador para Windows x64.";
+
+                return;
+            }
+
+            HasUpdate = true;
+            UpdateStatus = $"Versão {release.Version} disponível ({FormatSize(asset.SizeBytes)}).";
+            UpdateNotes = BuildNotes(release);
+        }
+        catch (Exception exception)
+        {
+            HasUpdate = false;
+            UpdateStatus = $"Não foi possível verificar: {exception.Message}";
+        }
+        finally
+        {
+            IsCheckingUpdate = false;
+        }
+    }
+
+    /// <summary>
+    /// Baixa o instalador e entrega para o script que fecha, aplica e reabre o
+    /// app. Desta janela não se volta depois do download: o processo encerra para
+    /// liberar o `.exe`.
+    /// </summary>
+    [RelayCommand]
+    private async Task InstallUpdateAsync()
+    {
+        if (!CanInstallUpdate || _latest?.PreferredAsset is not { } asset)
+        {
+            return;
+        }
+
+        IsInstallingUpdate = true;
+
+        try
+        {
+            var progress = new Progress<double>(value =>
+                UpdateStatus = $"Baixando {asset.Name}… {value * 100:0}%");
+
+            var file = await _updates.DownloadAsync(asset, progress).ConfigureAwait(true);
+
+            UpdateStatus = "Fechando para instalar. O app reabre sozinho.";
+
+            _installer.InstallAndRestart(file);
+        }
+        catch (Exception exception)
+        {
+            UpdateStatus = $"Não foi possível baixar: {exception.Message}";
+            IsInstallingUpdate = false;
+        }
+    }
+
     private void Select(DisplayCurrency currency)
     {
         CurrentCurrencyLabel = currency.ToDisplayLabel();
@@ -179,6 +319,31 @@ public sealed partial class SettingsViewModel : PageViewModel
         {
             option.IsSelected = option.Currency == currency;
         }
+    }
+
+    private static string FormatSize(long bytes) => bytes <= 0
+        ? "tamanho desconhecido"
+        : $"{bytes / 1024d / 1024d:0.0} MB";
+
+    /// <summary>
+    /// Primeiras linhas das notas da release: o corpo do GitHub vem em markdown
+    /// completo e cabeçalho de seção não ajuda num card estreito.
+    /// </summary>
+    private static string? BuildNotes(UpdateRelease release)
+    {
+        if (string.IsNullOrWhiteSpace(release.Notes))
+        {
+            return null;
+        }
+
+        var lines = release.Notes
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => !line.StartsWith('#'))
+            .Take(MaxNoteLines);
+
+        var summary = string.Join(Environment.NewLine, lines).Trim();
+
+        return summary.Length == 0 ? null : summary;
     }
 
     private static string DescribeSource(string? source) => source?.Trim().ToLowerInvariant() switch

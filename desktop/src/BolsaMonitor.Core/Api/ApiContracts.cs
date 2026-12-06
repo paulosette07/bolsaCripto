@@ -101,9 +101,23 @@ internal sealed record AlertCheckPayload(
     int? ConditionsMet,
     int? EmailsSent,
     int? EmailsFailed,
+    // Disparos entregues aos clientes quando o servidor não envia e-mail.
+    int? NotificationsQueued,
     int? AlertsWithoutQuote,
+    // Quais alertas dispararam — é daqui que sai a notificação do Windows.
+    List<AlertTriggerPayload>? Triggered,
     List<string>? Errors,
     string? Error);
+
+internal sealed record AlertTriggerPayload(
+    string? Ticker,
+    string? AssetType,
+    string? AssetName,
+    string? Condition,
+    decimal? TargetPrice,
+    decimal? CurrentPrice,
+    string? Currency,
+    string? TriggeredAt);
 
 internal sealed record SessionPayload(
     string? AccessToken,

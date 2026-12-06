@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
-import { ArrowDownRight, ArrowUpRight, BellOff, Clock3, Mail } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Bell, BellOff, Clock3, Mail } from 'lucide-react';
 
 import { AlertForm } from '@/components/alerts/alert-form';
+import { NotificationToggle } from '@/components/alerts/notification-toggle';
 import { deleteAlertAction, toggleAlertAction } from '@/app/actions/alerts';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -82,28 +83,34 @@ export default async function AlertsPage() {
       <header>
         <h1 className="text-xl font-semibold tracking-tight text-ink">Alertas de preço</h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Um e-mail é enviado quando o ativo cruza o preço-alvo. Os alertas são verificados
-          automaticamente pelo servidor.
+          Avisamos quando o ativo cruza o preço-alvo: e-mail, notificação do navegador e, no app
+          para Windows, notificação do sistema. Os alertas são verificados automaticamente pelo
+          servidor.
         </p>
       </header>
 
       {/*
-        Sem provedor de e-mail no servidor nenhum alerta consegue sair (o motor
-        marca o disparo como `falhou`). Melhor dizer isso na tela do que deixar o
-        usuário esperar um e-mail que nunca vem.
+        Sem provedor de e-mail o servidor não manda e-mail — mas não é mais um
+        silêncio: o disparo é registrado com `provider = 'client'` e sai pela
+        notificação do navegador (aba aberta) e pelo app para Windows. O aviso
+        continua na tela porque o e-mail é o canal que sobrevive com o app
+        fechado.
       */}
       {!isEmailConfigured() ? (
         <div className="flex items-start gap-2.5 rounded-[10px] border border-line bg-surface-2 px-4 py-3">
-          <Mail className="mt-0.5 size-4 shrink-0 text-down" aria-hidden="true" />
+          <Mail className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden="true" />
           <p className="text-xs leading-relaxed text-ink-muted">
-            <span className="font-medium text-ink">Envio de e-mail desligado neste servidor.</span>{' '}
-            Os alertas são avaliados normalmente, mas o aviso não sai até que o servidor tenha um
-            provedor configurado (<code className="text-ink">RESEND_API_KEY</code> ou o trio{' '}
+            <span className="font-medium text-ink">E-mail desligado neste servidor.</span>{' '}
+            Os disparos continuam chegando pela notificação do navegador e pelo app para Windows; o
+            e-mail volta a sair quando houver um provedor configurado (
+            <code className="text-ink">RESEND_API_KEY</code> ou o trio{' '}
             <code className="text-ink">SMTP_HOST</code>/<code className="text-ink">SMTP_USER</code>/
             <code className="text-ink">SMTP_PASS</code>).
           </p>
         </div>
       ) : null}
+
+      <NotificationToggle />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Card>
@@ -227,7 +234,7 @@ export default async function AlertsPage() {
         <Card>
           <CardHeader
             title="Novo alerta"
-            description="Avisamos por e-mail quando a condição for atingida"
+            description="Avisamos por e-mail e no navegador quando a condição for atingida"
           />
           <div className="p-4 sm:p-5">
             <AlertForm cryptoCurrency={preference} />
@@ -238,7 +245,7 @@ export default async function AlertsPage() {
       <Card>
         <CardHeader
           title="Histórico de disparos"
-          description="Prova de que o e-mail saiu — e com qual preço"
+          description="Prova de que o aviso saiu — e com qual preço"
         />
 
         {events.length === 0 ? (
@@ -247,13 +254,24 @@ export default async function AlertsPage() {
           </p>
         ) : (
           <ul className="divide-y divide-line">
-            {events.map((event) => (
-              <li
-                key={event.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5"
-              >
+            {events.map((event) => {
+              /**
+               * `provider = 'client'` marca o disparo que saiu sem e-mail: o
+               * servidor detectou a condição e quem avisa é o navegador (ou o
+               * app para Windows), não um provedor de e-mail.
+               */
+              const viaClient = event.provider === 'client';
+              const ChannelIcon = viaClient ? Bell : Mail;
+              const statusLabel =
+                event.status === 'sent' ? (viaClient ? 'notificado' : 'enviado') : 'falhou';
+
+              return (
+                <li
+                  key={event.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5"
+                >
                 <div className="flex min-w-0 items-center gap-2">
-                  <Mail
+                  <ChannelIcon
                     className={`size-3.5 shrink-0 ${
                       event.status === 'sent' ? 'text-up' : 'text-down'
                     }`}
@@ -291,12 +309,13 @@ export default async function AlertsPage() {
                         : 'bg-down/12 text-down'
                     }`}
                   >
-                    {event.status === 'sent' ? 'enviado' : 'falhou'}
+                    {statusLabel}
                   </span>
                   <span>{formatDateTime(event.created_at)}</span>
                 </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </Card>

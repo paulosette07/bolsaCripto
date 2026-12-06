@@ -195,7 +195,14 @@ public static class ApiJson
         return items;
     }
 
-    /// <summary>Resumo de `POST /api/app/alerts/check`.</summary>
+    /// <summary>
+    /// Resumo de `POST /api/app/alerts/check`.
+    ///
+    /// Além dos contadores, o servidor devolve **quais** alertas dispararam
+    /// (`triggered`). É esse array que permite ao app mostrar a notificação do
+    /// Windows no modo hospedado: sem ele só o e-mail avisaria — e a release é
+    /// distribuída sem provedor de e-mail no cliente.
+    /// </summary>
     public static AlertRunSummary ParseAlertCheck(string json)
     {
         var payload = Deserialize<AlertCheckPayload>(json);
@@ -209,13 +216,38 @@ public static class ApiJson
         }
 
         var errors = payload.Errors ?? [];
+        var notifications = new List<AlertNotification>();
+
+        foreach (var item in payload.Triggered ?? [])
+        {
+            var ticker = item.Ticker?.Trim().ToUpperInvariant();
+
+            // Sem ticker ou sem os dois preços não há o que anunciar: descarta
+            // em vez de notificar um alerta pela metade.
+            if (string.IsNullOrEmpty(ticker) ||
+                item.TargetPrice is not { } targetPrice ||
+                item.CurrentPrice is not { } currentPrice)
+            {
+                continue;
+            }
+
+            notifications.Add(new AlertNotification(
+                ticker,
+                AssetTypeExtensions.FromDbValue(item.AssetType),
+                string.IsNullOrWhiteSpace(item.AssetName) ? ticker : item.AssetName!.Trim(),
+                string.IsNullOrWhiteSpace(item.Condition) ? AlertEvaluator.Above : item.Condition!,
+                targetPrice,
+                currentPrice,
+                DisplayCurrencyExtensions.FromCode(item.Currency)));
+        }
 
         return new AlertRunSummary(
             payload.AlertsChecked ?? 0,
             payload.ConditionsMet ?? 0,
             payload.EmailsSent ?? 0,
             payload.EmailsFailed ?? 0,
-            errors.Count > 0 ? string.Join(" · ", errors) : null);
+            errors.Count > 0 ? string.Join(" · ", errors) : null,
+            notifications);
     }
 
     /// <summary>
