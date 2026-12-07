@@ -33,6 +33,16 @@
 
     <SummaryInformation Description="Monitor de cotações da B3 e criptomoedas, com carteira e alertas." />
 
+    <!--
+      Ícone do pacote: alimenta "Aplicativos instalados", o atalho do Menu
+      Iniciar e a janela do instalador. É o mesmo `.ico` que o `.exe` embute
+      (`make-icon.ps1`), então não existe arte duplicada para manter.
+    -->
+    <Icon Id="AppIcon" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/paulosette07/bolsaCripto" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
     <MajorUpgrade DowngradeErrorMessage="Já existe uma versão mais nova do Bolsa Monitor instalada." />
     <MediaTemplate EmbedCab="yes" />
 
@@ -76,7 +86,8 @@
                   Name="Bolsa Monitor"
                   Description="Monitor de cotações da B3 e criptomoedas"
                   Target="[INSTALLFOLDER]BolsaMonitor.exe"
-                  WorkingDirectory="INSTALLFOLDER" />
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="AppIcon" />
         <RemoveFolder Id="RemoveAppMenuFolder" On="uninstall" />
         <RegistryValue Root="HKCU"
                        Key="Software\BolsaMonitor"
@@ -84,6 +95,17 @@
                        Type="integer"
                        Value="1"
                        KeyPath="yes" />
+
+        <!--
+          O bundle lê este valor para montar o "Iniciar Bolsa Monitor" da tela de
+          conclusão. O caminho é por usuário e a pasta pode não existir antes de
+          o MSI rodar, então o bundle não pode cravar `[LocalAppDataFolder]`.
+        -->
+        <RegistryValue Root="HKCU"
+                       Key="Software\BolsaMonitor"
+                       Name="InstallLocation"
+                       Type="string"
+                       Value="[INSTALLFOLDER]" />
       </Component>
     </ComponentGroup>
   </Fragment>

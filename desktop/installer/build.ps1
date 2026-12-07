@@ -13,7 +13,11 @@ $desktopDir = Split-Path -Parent $installerDir
 $distRoot = Join-Path $desktopDir 'dist'
 $distDir = Join-Path $distRoot "BolsaMonitor-win-x64-$Version"
 $msi = Join-Path $distRoot "BolsaMonitor-win-x64-$Version.msi"
+$setup = Join-Path $distRoot "BolsaMonitor-win-x64-$Version-setup.exe"
 $zip = Join-Path $distRoot "BolsaMonitor-win-x64-$Version.zip"
+$icon = Join-Path $desktopDir 'src\BolsaMonitor.Desktop\Assets\app.ico'
+$logo = Join-Path $installerDir 'assets\logo.png'
+$theme = Join-Path $installerDir 'thm.pt-br.xml'
 
 if (-not $SkipPublish) {
     if (Test-Path $distDir) {
@@ -61,15 +65,51 @@ if (-not $wix) {
     $wix = $candidate
 }
 
-if (Test-Path $msi) {
-    Remove-Item $msi -Force
+if (-not (Test-Path $icon)) {
+    throw "ícone não encontrado em $icon (rode desktop\installer\make-icon.ps1)"
 }
 
-& $wix build (Join-Path $installerDir 'BolsaMonitor.wxs') -arch x64 -d "Version=$Version" -d "PublishDir=$distDir" -o $msi 2>&1 | ForEach-Object { Write-Output $_ }
+if (-not (Test-Path $logo)) {
+    throw "logo do instalador não encontrado em $logo (rode desktop\installer\make-icon.ps1)"
+}
+
+if (-not (Test-Path $theme)) {
+    throw "tema do instalador não encontrado em $theme (rode desktop\installer\make-theme.ps1)"
+}
+
+# As extensões precisam estar instaladas uma vez por máquina; `extension add`
+# é idempotente. A versão é fixada de propósito: sem ela o `dotnet tool` local é
+# 5.x e o NuGet entrega a extensão 7.x, que o WiX 5 recusa com WIX6101.
+& $wix extension add -g WixToolset.Util.wixext/5.0.2 2>&1 | Out-Null
+& $wix extension add -g WixToolset.BootstrapperApplications.wixext/5.0.2 2>&1 | Out-Null
+
+foreach ($artifact in @($msi, $setup)) {
+    if (Test-Path $artifact) {
+        Remove-Item $artifact -Force
+    }
+}
+
+& $wix build (Join-Path $installerDir 'BolsaMonitor.wxs') -arch x64 -d "Version=$Version" -d "PublishDir=$distDir" -d "IconPath=$icon" -o $msi 2>&1 | ForEach-Object { Write-Output $_ }
 $wixExit = $LASTEXITCODE
 
 if ($wixExit -ne 0 -or -not (Test-Path $msi)) {
-    throw "wix build falhou (exit $wixExit)"
+    throw "wix build do MSI falhou (exit $wixExit)"
+}
+
+# ---- Bundle (o instalador que o usuário abre) ----
+# `ThemeFile`: o WixStdBA só publica o texto da interface em inglês, então o
+# bundle usa um `thm.xml` próprio com os textos em português já embutidos
+# (`make-theme.ps1`). Sem isso o instalador de um app em português aparece em
+# inglês.
+& $wix build (Join-Path $installerDir 'Bundle.wxs') -arch x64 `
+    -ext WixToolset.BootstrapperApplications.wixext `
+    -culture pt-br `
+    -d "Version=$Version" -d "MsiPath=$msi" -d "IconPath=$icon" -d "LogoPath=$logo" `
+    -d "ThemePath=$theme" -o $setup 2>&1 | ForEach-Object { Write-Output $_ }
+$bundleExit = $LASTEXITCODE
+
+if ($bundleExit -ne 0 -or -not (Test-Path $setup)) {
+    throw "wix build do bundle falhou (exit $bundleExit)"
 }
 
 # ---- ZIP ----
@@ -94,5 +134,7 @@ Write-Output ('zip-pdb: ' + (@($names | Where-Object { $_ -like '*.pdb' }).Count
 Write-Output ('zip-leia-me: ' + (@($names | Where-Object { $_ -like '*LEIA-ME.txt' }).Count))
 Write-Output ('zip-MB: ' + [math]::Round((Get-Item $zip).Length / 1MB, 2))
 Write-Output ('msi-MB: ' + [math]::Round((Get-Item $msi).Length / 1MB, 2))
+Write-Output ('setup-MB: ' + [math]::Round((Get-Item $setup).Length / 1MB, 2))
 Write-Output ('msi: ' + $msi)
+Write-Output ('setup: ' + $setup)
 Write-Output ('zip: ' + $zip)

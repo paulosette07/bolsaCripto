@@ -8,6 +8,7 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:ShellViewModel}"
         Title="Bolsa Monitor"
+        Icon="Assets/app.ico"
         Width="1240"
         Height="820"
         MinWidth="1060"

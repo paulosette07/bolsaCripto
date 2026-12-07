@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Instalador que o usuário vê — um `.exe`, não o `.msi`.
+
+  Por que existe: um MSI puro não tem como oferecer "iniciar o app ao concluir".
+  Quem desenha essa tela é o bootstrapper (Burn): boas-vindas, progresso e a
+  página final com a caixa "Iniciar Bolsa Monitor".
+
+  O `.msi` continua sendo construído e publicado — é o que a atualização dentro
+  do app aplica em silêncio. O bundle só empacota o mesmo MSI para a instalação
+  manual, e o MSI entra com `Visible="no"` para o painel "Aplicativos
+  instalados" não listar o mesmo programa duas vezes.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+
+  <Bundle Name="Bolsa Monitor"
+          Version="$(var.Version)"
+          Manufacturer="Bolsa Monitor"
+          UpgradeCode="3f6d5c40-2f4e-4f5f-9d0e-1b2c3d4e5f60"
+          IconSourceFile="$(var.IconPath)"
+          AboutUrl="https://github.com/paulosette07/bolsaCripto"
+          Compressed="yes">
+
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense"
+                                              ThemeFile="$(var.ThemePath)"
+                                              LicenseUrl="https://github.com/paulosette07/bolsaCripto"
+                                              LogoFile="$(var.LogoPath)"
+                                              SuppressOptionsUI="yes" />
+    </BootstrapperApplication>
+
+    <!--
+      `LaunchTarget` é o que faz o Burn desenhar a caixa "Iniciar Bolsa
+      Monitor" na página de conclusão. O MSI instala sempre em
+      `%LOCALAPPDATA%\Programs\Bolsa Monitor` (per-user, sem UAC), então o
+      caminho é o mesmo em qualquer máquina — basta a pasta padrão do Burn.
+    -->
+    <Variable Name="LaunchTarget"
+              Value="[LocalAppDataFolder]Programs\Bolsa Monitor\BolsaMonitor.exe"
+              bal:Overridable="yes" />
+
+    <Variable Name="LaunchWorkingFolder"
+              Value="[LocalAppDataFolder]Programs\Bolsa Monitor" />
+
+    <Chain>
+      <MsiPackage SourceFile="$(var.MsiPath)"
+                  Vital="yes"
+                  Visible="no"
+                  Compressed="yes" />
+    </Chain>
+  </Bundle>
+</Wix>

@@ -3,10 +3,17 @@ namespace BolsaMonitor.Core.Updates;
 /// <summary>Arquivo anexado a uma release do GitHub.</summary>
 public sealed record UpdateAsset(string Name, string DownloadUrl, long SizeBytes)
 {
+    private const string BundleSuffix = "-setup.exe";
     private const string InstallerExtension = ".msi";
     private const string PackageExtension = ".zip";
 
-    /// <summary>Instalador do Windows (`.msi`) — instala por cima e registra no painel de apps.</summary>
+    /// <summary>
+    /// Instalador com interface (`-setup.exe`, um bundle Burn): mostra boas-vindas,
+    /// progresso e a tela de conclusão com "Iniciar Bolsa Monitor".
+    /// </summary>
+    public bool IsBundle => Name.EndsWith(BundleSuffix, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Instalador silencioso (`.msi`) — instala por cima e registra no painel de apps.</summary>
     public bool IsInstaller => Name.EndsWith(InstallerExtension, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Pacote portátil (`.zip`) — extrai por cima da pasta atual.</summary>
@@ -41,7 +48,11 @@ public sealed record UpdateRelease(
                 .Where(asset => asset.Name.Contains("win-x64", StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
-            return platform.FirstOrDefault(asset => asset.IsInstaller)
+            // Bundle primeiro: instalado em silêncio (`/quiet`), ele atualiza o
+            // MSI e a própria entrada do painel de apps, que é o que mantém a
+            // versão mostrada no Windows igual à versão instalada de verdade.
+            return platform.FirstOrDefault(asset => asset.IsBundle)
+                ?? platform.FirstOrDefault(asset => asset.IsInstaller)
                 ?? platform.FirstOrDefault(asset => asset.IsPackage);
         }
     }

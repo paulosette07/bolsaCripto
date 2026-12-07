@@ -102,6 +102,38 @@ public sealed class UpdateTests
     }
 
     [Fact]
+    public void Release_prefere_o_bundle_com_interface_ao_msi()
+    {
+        const string json = """
+            {
+              "tag_name": "v1.8.2",
+              "draft": false,
+              "prerelease": false,
+              "assets": [
+                {
+                  "name": "BolsaMonitor-win-x64-1.8.2.msi",
+                  "browser_download_url": "https://example.test/setup.msi",
+                  "size": 70000000
+                },
+                {
+                  "name": "BolsaMonitor-win-x64-1.8.2-setup.exe",
+                  "browser_download_url": "https://example.test/setup.exe",
+                  "size": 71000000
+                }
+              ]
+            }
+            """;
+
+        var release = UpdateReleaseParser.Parse(json)!;
+
+        // O bundle vem antes do MSI porque é ele que mantém a entrada do painel
+        // de apps na versão instalada de verdade.
+        Assert.Equal("https://example.test/setup.exe", release.PreferredAsset!.DownloadUrl);
+        Assert.True(release.PreferredAsset.IsBundle);
+        Assert.False(release.PreferredAsset.IsInstaller);
+    }
+
+    [Fact]
     public void Sem_instalador_cai_para_o_pacote_zip()
     {
         const string json = """

@@ -5,10 +5,19 @@ BOLSA MONITOR - APLICATIVO PARA WINDOWS 10/11 (64 BITS)
 ----------------
 Duas formas, escolha uma:
 
-  INSTALADOR (.msi) - recomendado
-    De duplo clique em "BolsaMonitor-win-x64-1.8.0.msi". Ele instala em
-    %LOCALAPPDATA%\Programs\Bolsa Monitor, cria o atalho no Menu Iniciar e
-    aparece em "Aplicativos instalados". NAO pede senha de administrador.
+  INSTALADOR (setup.exe) - recomendado
+    De duplo clique em "BolsaMonitor-win-x64-1.8.2-setup.exe". O assistente
+    abre em portugues, com a marca do app; aceite os termos e clique em
+    "Instalar". No fim, deixe marcado "Iniciar Bolsa Monitor" e clique em
+    "Concluir" para o app ja abrir.
+
+    Ele instala em %LOCALAPPDATA%\Programs\Bolsa Monitor, cria o atalho no
+    Menu Iniciar e aparece uma unica vez em "Aplicativos instalados".
+    NAO pede senha de administrador.
+
+    O arquivo "BolsaMonitor-win-x64-1.8.2.msi" faz a mesma instalacao, mas sem
+    tela de conclusao e sem a opcao de abrir o app no fim. Ele continua
+    publicado porque e o que a atualizacao automatica aplica em silencio.
 
   PACOTE (.zip) - sem instalar
     Extraia o .zip em uma pasta e execute "BolsaMonitor.exe". Nao rode de

@@ -27,13 +27,22 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
 
+  <!--
+    Instruções do pacote distribuído. Fica versionada em desktop/LEIA-ME.txt
+    e vai para a saída do build, então o publish já sai pronto para zipar.
+  -->
+  <None Include="..\..\LEIA-ME.txt" Link="LEIA-ME.txt">
+    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+  </None>
+
     <!--
-      Instruções do pacote distribuído. Fica versionada em desktop/LEIA-ME.txt
-      e vai para a saída do build, então o publish já sai pronto para zipar.
+      O ícone entra duas vezes: como `ApplicationIcon` (embutido no `.exe`, o
+      que o Explorer, o Menu Iniciar, a barra de tarefas e a bandeja leem) e
+      como `Resource` (para `<Window Icon="Assets/app.ico">` nas janelas, que é
+      de onde o WPF tira o ícone do canto superior esquerdo e da barra de
+      tarefas). O arquivo é gerado por `desktop/installer/make-icon.ps1`.
     -->
-    <None Include="..\..\LEIA-ME.txt" Link="LEIA-ME.txt">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
+    <Resource Include="Assets\app.ico" />
   </ItemGroup>
 
   <ItemGroup>
@@ -79,8 +88,9 @@
     <Product>Bolsa Monitor</Product>
     <Company>Bolsa Monitor</Company>
     <Description>Monitor de cotações da B3 e criptomoedas, com carteira e alertas.</Description>
-    <Version>1.8.1</Version>
-    <FileVersion>1.8.1.0</FileVersion>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Version>1.8.2</Version>
+    <FileVersion>1.8.2.0</FileVersion>
     <!-- O `+hash` do git no InformationalVersion é aceito pelo AppVersion, mas
          atrapalha quem lê a versão na tela ou no MSI. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

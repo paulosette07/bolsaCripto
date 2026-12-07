@@ -1,3 +1,69 @@
+# Versão 1.8.2 — instalador com a cara do app, em português, e a opção de abrir no fim
+
+## Por que esta versão existe
+
+A 1.8.1 trouxe o `.msi`, mas instalar por ele era uma experiência sem cara de produto: a
+tela aparecia **em inglês**, com o desenho genérico do WiX no lugar da marca, o assistente
+**fechava sem dizer que tinha dado certo** e não havia como **abrir o app ao terminar**.
+Faltava também o ícone do Bolsa Monitor no executável, no atalho e em "Aplicativos
+instalados" — tudo saía com o ícone padrão do Windows.
+
+## O que muda
+
+### 1. Instalador de verdade: `BolsaMonitor-win-x64-1.8.2-setup.exe`
+
+O download recomendado passa a ser um único `.exe` (um *bundle* do Windows Installer):
+
+- a janela se chama **Instalador do Bolsa Monitor**, em **português**, com a **marca do
+  app** no topo e os termos de licença como link;
+- termina numa **página de conclusão** com a caixa **Iniciar Bolsa Monitor** já marcada —
+  o app abre sozinho quando você clica em Concluir;
+- instala em `%LOCALAPPDATA%\Programs\Bolsa Monitor` **sem pedir senha de administrador**
+  (`WixBundleElevated = 0` no log do instalador);
+- aparece **uma única vez** em "Aplicativos instalados": o `.msi` que o bundle carrega entra
+  invisível de propósito, para não duplicar a entrada.
+
+O `.msi` continua publicado — é o que a atualização dentro do app aplica em silêncio.
+
+### 2. O ícone do app em todos os lugares
+
+O ícone é gerado a partir de um script (`desktop/installer/make-icon.ps1`) e embutido no
+executável em sete tamanhos (16 a 256 px): quadrado verde com três barras. Ele aparece no
+`.exe`, na **janela**, na **bandeja do sistema**, no **atalho do Menu Iniciar**, no
+**instalador** e em **"Aplicativos instalados"**.
+
+### 3. A atualização dentro do app prefere o `setup.exe`
+
+Quando existe um `setup.exe` na release, é ele que a atualização baixa e executa em
+silêncio (`/quiet /norestart`), e o app reabre em seguida. O `.msi` virou a segunda opção e
+o `.zip` a terceira. Assim a versão em "Aplicativos instalados" fica sempre a real.
+
+## O que **não** muda
+
+- Nada na web: esta versão é só do aplicativo Windows, sem deploy e sem migração.
+- Alertas, carteira, favoritos, configurações e a atualização automática de 5 minutos
+  seguem iguais aos da 1.8.1.
+- O `.zip` continua publicado para quem prefere não instalar.
+
+## Verificação
+
+`dotnet build` sem erros e `dotnet test` **146/146**. Nesta máquina, com o pacote 1.8.2:
+
+- **Instalação pelo bundle** (`setup.exe /quiet /norestart`): saída **0**, executável
+  instalado em `1.8.2.0`, MSI aplicado no log e `WixBundleElevated = 0`.
+- **Uma entrada só** em "Aplicativos instalados": *Bolsa Monitor* 1.8.2, com o ícone do app
+  (o `DisplayIcon` aponta para o `setup.exe` do cache do bundle, que carrega a marca).
+- **Ícone** conferido nos três pontos: `.exe` do cache, executável instalado e atalho do
+  Menu Iniciar (`Bolsa Monitor.lnk` → `%LOCALAPPDATA%\Programs\Bolsa Monitor`).
+- **App aberto** em 1.8.2 depois de instalado, janela `Bolsa Monitor` respondendo.
+- **Página de conclusão**: a variável `LaunchTarget` do bundle resolve para
+  `[LocalAppDataFolder]Programs\Bolsa Monitor\BolsaMonitor.exe` (linha do log do Burn), que
+  é o que faz o Burn desenhar a caixa *Iniciar Bolsa Monitor*. A automação de clique nesta
+  máquina não conseguiu operar a janela do instalador — o Windows nega foco à sessão de
+  automação, e cliques/teclas sintéticos são descartados —, então a página final foi
+  verificada pela variável e pelo texto do tema, não por clique.
+
+---
 # Versão 1.8.1 — atualização que não deixa o app quebrado
 
 ## Por que esta versão existe

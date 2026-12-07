@@ -96,7 +96,17 @@ public sealed class WindowsUpdateInstaller : IUpdateInstaller
         script.AppendLine("Start-Sleep -Milliseconds 800");
         script.AppendLine();
         script.AppendLine("try {");
-        script.AppendLine("    if ($file.ToLowerInvariant().EndsWith('.msi')) {");
+        script.AppendLine("    if ($file.ToLowerInvariant().EndsWith('-setup.exe')) {");
+        script.AppendLine("        # Bundle (Burn): instala o MSI por dentro e mantém a entrada do");
+        script.AppendLine("        # painel de apps na versão certa. `/quiet` = sem interface.");
+        script.AppendLine("        Write-Log 'rodando setup.exe /quiet'");
+        script.AppendLine("        $setup = Start-Process -FilePath $file -ArgumentList '/quiet /norestart' -Wait -PassThru");
+        script.AppendLine("        Write-Log ('setup saiu com ' + $setup.ExitCode)");
+        script.AppendLine();
+        script.AppendLine("        $installed = Join-Path $env:LOCALAPPDATA '" + InstalledRelativePath + "'");
+        script.AppendLine("        if (Test-Path -LiteralPath $installed) { $exe = $installed }");
+        script.AppendLine("    }");
+        script.AppendLine("    elseif ($file.ToLowerInvariant().EndsWith('.msi')) {");
         script.AppendLine("        $msiLog = Join-Path (Split-Path $file -Parent) 'update-msi.log'");
         script.AppendLine("        $arguments = '/i \"' + $file + '\" /qn /norestart /l*v \"' + $msiLog + '\"'");
         script.AppendLine("        Write-Log 'rodando msiexec'");
