@@ -16,8 +16,8 @@ O download recomendado passa a ser um único `.exe` (um *bundle* do Windows Inst
 
 - a janela se chama **Instalador do Bolsa Monitor**, em **português**, com a **marca do
   app** no topo e os termos de licença como link;
-- termina numa **página de conclusão** com a caixa **Iniciar Bolsa Monitor** já marcada —
-  o app abre sozinho quando você clica em Concluir;
+- termina numa **página de conclusão** com o botão **Iniciar Bolsa Monitor**, que abre o
+  app na hora; **Concluir** fecha o instalador sem abrir nada;
 - instala em `%LOCALAPPDATA%\Programs\Bolsa Monitor` **sem pedir senha de administrador**
   (`WixBundleElevated = 0` no log do instalador);
 - aparece **uma única vez** em "Aplicativos instalados": o `.msi` que o bundle carrega entra
@@ -56,12 +56,15 @@ o `.zip` a terceira. Assim a versão em "Aplicativos instalados" fica sempre a r
 - **Ícone** conferido nos três pontos: `.exe` do cache, executável instalado e atalho do
   Menu Iniciar (`Bolsa Monitor.lnk` → `%LOCALAPPDATA%\Programs\Bolsa Monitor`).
 - **App aberto** em 1.8.2 depois de instalado, janela `Bolsa Monitor` respondendo.
-- **Página de conclusão**: a variável `LaunchTarget` do bundle resolve para
-  `[LocalAppDataFolder]Programs\Bolsa Monitor\BolsaMonitor.exe` (linha do log do Burn), que
-  é o que faz o Burn desenhar a caixa *Iniciar Bolsa Monitor*. A automação de clique nesta
-  máquina não conseguiu operar a janela do instalador — o Windows nega foco à sessão de
-  automação, e cliques/teclas sintéticos são descartados —, então a página final foi
-  verificada pela variável e pelo texto do tema, não por clique.
+- **Página de conclusão, por clique**: fluxo percorrido de verdade — termos marcados,
+  *Instalar* clicado, instalação concluída e a página final em português com a marca. O
+  botão **Iniciar Bolsa Monitor** abre o app (`BolsaMonitor.exe`, janela `Bolsa Monitor`,
+  `1.8.2.0`); **Concluir** apenas fecha. O `LaunchTarget` do bundle resolve para
+  `[LocalAppDataFolder]Programs\Bolsa Monitor\BolsaMonitor.exe` no log do Burn.
+- **Rótulo sem corte**: o tema é desenhado para o inglês e o botão herdado tem 75 px, o que
+  cortava "Iniciar Bolsa Monitor" para "ar Bolsa Mon". `desktop/installer/make-theme.ps1`
+  alarga o controle para 130 px ao gerar o tema, e a página final foi fotografada de novo
+  com o texto inteiro.
 
 ---
 # Versão 1.8.1 — atualização que não deixa o app quebrado

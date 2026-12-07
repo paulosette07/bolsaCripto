@@ -82,7 +82,7 @@
                 <Text Condition="WixBundleAction = 7">Alteração concluída</Text>
                 <Text Condition="WixBundleAction = 8">Reparo concluído</Text>
             </Label>
-            <Button Name="LaunchButton" X="-91" Y="-11" Width="75" Height="23" TabStop="yes" FontId="0" HideWhenDisabled="yes">Iniciar Bolsa Monitor</Button>
+            <Button Name="LaunchButton" X="-146" Y="-11" Width="130" Height="23" TabStop="yes" FontId="0" HideWhenDisabled="yes">Iniciar Bolsa Monitor</Button>
             <Label X="-11" Y="-51" Width="400" Height="34" FontId="3" DisablePrefix="yes" VisibleCondition="WixStdBARestartRequired">
                 <Text>É preciso reiniciar o computador antes de usar o programa.</Text>
                 <Text Condition="WixBundleAction = 3">É preciso reiniciar o computador para concluir a remoção.</Text>

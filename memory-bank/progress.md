@@ -252,7 +252,27 @@ Publicada: tag `v1.8.2`, release `472437040`, três assets
 | Atualização prefere o `setup.exe` | `UpdateRelease.PreferredAsset` (bundle → msi → zip) + `-setup.exe` no `WindowsUpdateInstaller` | teste `Release_prefere_o_bundle_com_interface_ao_msi` |
 | Uma entrada só em "Aplicativos instalados" | `MsiPackage Visible="no"` no bundle | ARP: *Bolsa Monitor* 1.8.2, `DisplayIcon` = setup do cache |
 
-`dotnet test` **146/146**. Limitação registrada: a automação desta sessão não
-consegue operar a janela do instalador (o Windows nega `SetForegroundWindow` e
-descarta `mouse_event`/`SendKeys`/`PostMessage` vindos dela), então a página
-final foi verificada por `LaunchTarget` + texto do tema, não por clique.
+`dotnet test` **146/146**.
+
+Fluxo percorrido por clique real, depois de corrigir três defeitos da automação:
+`GetWindowRect` num handle errado devolvia 1407x713; a janela chegou a aparecer em
+x = -1523 (clique em coordenada negativa); e o retângulo da UI Automation vinha
+negativo às vezes. A solução foi posicionar a janela em 120,120, anexar a thread ao
+primeiro plano (`AttachThreadInput`) e clicar em coordenadas medidas.
+
+Dois defeitos reais do produto apareceram nesse caminho e foram corrigidos:
+
+- `LaunchButton` herdado do tema inglês tem `Width="75"`, que cabe "Launch" e não
+  "Iniciar Bolsa Monitor" — o rótulo saía cortado ("ar Bolsa Mon"). O gerador
+  `desktop/installer/make-theme.ps1` (agora versionado, com as fontes base em
+  `desktop/installer/theme/`) alarga o controle para 130 px.
+- `desktop/installer/thm.pt-br.xml` deixou de ser artefato solto: sai do gerador,
+  com 50 textos traduzidos e zero `#(loc.…)` restante.
+
+O botão **Iniciar Bolsa Monitor** é um botão (`<Button>`), não uma caixa: clicar nele
+abre o app e fecha o instalador; **Concluir** apenas fecha. As duas formas foram
+exercitadas — o app subiu com janela `Bolsa Monitor` em `1.8.2.0`.
+
+Artefatos republicados na release `v1.8.2` (setup 67,94 MB, msi 67,19 MB, zip
+78,93 MB, todos `uploaded`), porque o `setup.exe` publicado antes carregava o tema
+com o rótulo cortado.
