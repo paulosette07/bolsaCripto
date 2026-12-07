@@ -237,3 +237,22 @@ Os itens acima descrevem 1.6.0/1.7.0 e continuam válidos; o estado agora é:
 - **Testes**: **145** (eram 122 na 1.7.0) — 23 novos em
   `AlertNotificationTests`, `UpdateTests` e no contrato de `triggered`.
   `dotnet build` sem erros; `tsc`/`eslint`/`next build` verdes na 1.8.0.
+## Release 1.8.2 — instalador com marca, pt-BR e "Iniciar" no fim (2026-12-07)
+
+Publicada: tag `v1.8.2`, release `472437040`, três assets
+(`-setup.exe` 67,94 MB, `.msi` 67,19 MB, `.zip` 78,93 MB), todos `state=uploaded`.
+
+| Entrega | Onde | Verificação |
+| --- | --- | --- |
+| Ícone próprio em 7 tamanhos (16–256 px) | `desktop/installer/make-icon.ps1` → `Assets/app.ico` | conferido no `.exe` instalado, no `.exe` do cache do bundle e no atalho do Menu Iniciar |
+| Bundle Burn (o `.exe` que o usuário abre) | `desktop/installer/Bundle.wxs` | `setup.exe /quiet` → saída **0**, `1.8.2.0` instalado, `WixBundleElevated = 0` |
+| Interface do instalador em pt-BR | `desktop/installer/thm.pt-br.xml` (gerado por `make-theme.ps1` a partir do `HyperlinkTheme.xml` com 50 textos traduzidos) + `ThemeFile` no bundle | janela `Instalador do Bolsa Monitor`, textos e botões em português |
+| Marca no instalador | `LogoFile` (`desktop/installer/assets/logo.png`) | aparece no topo da janela do assistente |
+| "Iniciar Bolsa Monitor" na conclusão | `Variable LaunchTarget` no bundle | `LaunchTarget` resolvido no log do Burn; a caixa é desenhada pelo WixStdBA a partir dele |
+| Atualização prefere o `setup.exe` | `UpdateRelease.PreferredAsset` (bundle → msi → zip) + `-setup.exe` no `WindowsUpdateInstaller` | teste `Release_prefere_o_bundle_com_interface_ao_msi` |
+| Uma entrada só em "Aplicativos instalados" | `MsiPackage Visible="no"` no bundle | ARP: *Bolsa Monitor* 1.8.2, `DisplayIcon` = setup do cache |
+
+`dotnet test` **146/146**. Limitação registrada: a automação desta sessão não
+consegue operar a janela do instalador (o Windows nega `SetForegroundWindow` e
+descarta `mouse_event`/`SendKeys`/`PostMessage` vindos dela), então a página
+final foi verificada por `LaunchTarget` + texto do tema, não por clique.

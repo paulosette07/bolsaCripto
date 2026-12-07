@@ -1,11 +1,39 @@
 # Active Context — Bolsa Monitor
 
-**Last updated:** 2026-12-06
-**State of the tree:** `main`, released as **`v1.8.1`** — primeiro release com
-**instalador `.msi`** e **atualização dentro do app**, e o primeiro em que o
-alerta avisa sem depender de e-mail. A 1.8.1 é o **hotfix do próprio instalador**
-(detalhe abaixo); a web não mudou desde a 1.8.0, então o deploy da Vercel já
-aconteceu.
+**Last updated:** 2026-12-07
+**State of the tree:** `main`, released as **`v1.8.2`** — o release em que o
+instalador passou a ter a cara do app: ícone próprio em `.exe`, janela, bandeja,
+atalho e "Aplicativos instalados", assistente **em português** com a marca, e a
+página final com **"Iniciar Bolsa Monitor"**. A atualização dentro do app passou
+a preferir o `setup.exe`. A web não mudou desde a 1.8.0, então o deploy da
+Vercel já aconteceu.
+
+## 1.8.2 — instalador em português, com marca e com a opção de abrir no fim (2026-12-07)
+
+O `.msi` da 1.8.0/1.8.1 instalava, mas a experiência não era de produto: tela em
+**inglês**, desenho genérico do WiX no lugar da marca, o assistente fechava sem
+dizer que deu certo e não havia como abrir o app ao terminar.
+
+| Peça | Onde | Por quê |
+| --- | --- | --- |
+| Ícone em 7 tamanhos (16–256 px) | `desktop/installer/make-icon.ps1` → `Assets/app.ico` | um mesmo `.ico` serve `.exe`, janela, bandeja, atalho e ARP |
+| Bundle Burn (`-setup.exe`) | `desktop/installer/Bundle.wxs` | só o bootstrapper tem página de conclusão; o MSI puro não tem |
+| `Variable LaunchTarget` | idem | é o que faz o WixStdBA desenhar **"Iniciar Bolsa Monitor"** |
+| `MsiPackage Visible="no"` | idem | o MSI entra invisível para o painel não listar o app duas vezes |
+| Tema pt-BR (`ThemeFile`) | `desktop/installer/thm.pt-br.xml`, gerado por `make-theme.ps1` | `-culture pt-br` e `-d WixStdbaThemeWxl` **não** funcionam: o texto é compilado dentro do wixlib da extensão, então o caminho é entregar o XML do tema com os 50 textos já resolvidos |
+| `LogoFile` | `desktop/installer/assets/logo.png` | o WixStdBA exige bitmap, não `.ico` |
+| Preferência pelo bundle | `Core/Updates/UpdateRelease.cs` + `WindowsUpdateInstaller.cs` | mantém a versão em "Aplicativos instalados" igual à real |
+
+**Armadilha registrada:** ao gravar o gerador do tema, qualquer entidade
+(`&` e companhia) é decodificada pelo editor e chega ao disco como `&`, o
+que invalida o XML — por isso os caracteres de escape são montados por código
+(`[char]38` etc.) no `make-theme.ps1`.
+
+**Limitação do ambiente:** a automação desta máquina não consegue operar a
+janela do instalador — `SetForegroundWindow` é negado e `mouse_event`,
+`SendKeys` e até `PostMessage`/`WM_CHAR` são descartados. A página final foi
+verificada por `LaunchTarget` no log do Burn, não por clique; o restante
+(instalação, versão, ARP, ícones, app abrindo) foi verificado de fato.
 
 ## 1.8.1 — o upgrade do MSI apagava arquivos (2026-12-06)
 
