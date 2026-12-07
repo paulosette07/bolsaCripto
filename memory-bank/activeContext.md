@@ -29,11 +29,13 @@ dizer que deu certo e não havia como abrir o app ao terminar.
 que invalida o XML — por isso os caracteres de escape são montados por código
 (`[char]38` etc.) no `make-theme.ps1`.
 
-**Limitação do ambiente:** a automação desta máquina não consegue operar a
-janela do instalador — `SetForegroundWindow` é negado e `mouse_event`,
-`SendKeys` e até `PostMessage`/`WM_CHAR` são descartados. A página final foi
-verificada por `LaunchTarget` no log do Burn, não por clique; o restante
-(instalação, versão, ARP, ícones, app abrindo) foi verificado de fato.
+**Automação da janela do instalador:** `SetForegroundWindow` é negado e
+`mouse_event`/`SendKeys` são descartados enquanto a janela não estiver em
+primeiro plano; anexar a thread (`AttachThreadInput`) resolve, e aí o clique chega.
+Ainda assim três armadilhas custaram tempo: `GetWindowRect` num handle errado
+devolvia 1407x713, a janela já apareceu em x = -1523 (clique em coordenada
+negativa) e o `BoundingRectangle` da UI Automation às vezes vem negativo. O fluxo
+foi percorrido por clique real depois de posicionar a janela em 120,120.
 
 ## 1.8.1 — o upgrade do MSI apagava arquivos (2026-12-06)
 
@@ -601,3 +603,24 @@ published 1.4.0 walkthrough against production already exercises `portfolio`,
 - `/configuracoes`: add to `PROTECTED_ROUTES` for a uniform first barrier.
 - Decide whether `/api/macro` and `/api/news` still have browser consumers now
   that `/api/app/macro` and `/api/app/news` exist.
+## 1.8.2 — correção do rótulo "Iniciar Bolsa Monitor" (2026-12-07)
+
+O tema do WixStdBA é desenhado para o inglês: o `LaunchButton` herdado tem
+`Width="75"`, medida que cabe "Launch" e **não** cabe "Iniciar Bolsa Monitor" — na
+página de conclusão o texto saía cortado ("ar Bolsa Mon").
+
+`desktop/installer/make-theme.ps1` agora alarga o controle para 130 px ao gerar
+`desktop/installer/thm.pt-br.xml`, e as fontes base (`HyperlinkTheme.xml` e
+`HyperlinkTheme.wxl`) passaram a viver em `desktop/installer/theme/`, então o
+tema é reprodutível a partir do repositório.
+
+Esse controle é um `<Button>`, não uma caixa de seleção: clicar em **Iniciar Bolsa
+Monitor** abre o app e fecha o instalador; **Concluir** apenas fecha. Os dois
+caminhos foram exercitados, e o app subiu com janela `Bolsa Monitor` em
+`1.8.2.0`.
+
+Os três assets da release foram republicados (setup 67,94 MB, msi 67,19 MB, zip
+78,93 MB) porque o `setup.exe` anterior carregava o tema com o rótulo cortado. O
+`digest` devolvido pela API ficou em cache e divergiu do build local; o download
+do asset foi conferido por SHA-256 e bate com o arquivo local
+(`d102a9e4405b08ceb3a4012d4b60367b0df3592051bf11d47b6331adce6e749a`).
