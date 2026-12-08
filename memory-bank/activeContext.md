@@ -661,3 +661,41 @@ Supabase com `node --env-file web/.env.local` — `ADMIN_CREATE_OK`,
 **Nota para a próxima release:** `desktop` não mudou. Se o site for publicado,
 o `NEXT_PUBLIC_SITE_URL` que ainda existe na Vercel fica sem uso — pode ser
 removido de lá sem efeito colateral.
+## Publicação da 1.9.0 e correção sobre a migração 0004 (2026-12-08)
+
+A seção anterior citava `web/supabase/migrations/0004_confirm_pending_users.sql`.
+**Essa migração foi descartada e o arquivo apagado:** o endpoint `/database/query`
+da Management API roda com um papel que **não é dono de `auth.users`** e responde
+`42501: must be owner of table users`. A verificação que acompanhou a tentativa
+mostrou `pendentes-antes: 0` — não havia nenhuma conta presa em produção, então
+não era preciso migrar dado nenhum.
+
+No lugar dela, a liberação de conta antiga virou código: em
+`web/lib/auth/account-creation.ts`, quando a Admin API responde "already
+registered", `confirmExistingAccount` acha o usuário com `generateLink` (o link é
+descartado) e chama `updateUserById(id, { email_confirm: true })`. Falha aí não
+muda a resposta ao usuário — é só uma segunda chance para conta velha.
+
+### O que foi publicado
+
+| Alvo | Resultado |
+| --- | --- |
+| Supabase | nada a aplicar — 3 contas, **todas** com `email_confirmed_at` preenchido |
+| Vercel | deploy de produção `bolsa-monitor-c4f7bjqr2`, `Ready in 26s`, alias `https://bolsa-monitor.vercel.app` |
+| GitHub | commit `fc407a7` (código da web) + `ce65500` (release), tag `v1.9.0` |
+| Release | `474290424` — `-setup.exe` 67,97 MB, `.msi` 67,23 MB, `.zip` 78,93 MB, os três `state=uploaded`; título com `U+2014` e `U+00E7`, corpo sem mojibake |
+| Desktop | `Version`/`FileVersion` 1.9.0, `dotnet test` **146/146**, `BolsaMonitor.exe` aberto em `--demo` com janela `Bolsa Monitor` e `FileVersion 1.9.0.0` |
+
+### Cadastro provado em produção (não só em build)
+
+Fluxo real no navegador contra `https://bolsa-monitor.vercel.app/cadastro`:
+preencher e-mail/senha/confirmação → **Criar conta** → redirecionou para
+`/painel` **já autenticado** (`teste-cadastro-1900@bolsamonitor.test`, cabeçalho
+com a conta e dados de mercado carregando). Nenhum e-mail saiu. O usuário de
+teste foi apagado depois pela Admin API (`confirmed=true` antes de sair), e o
+projeto voltou às 3 contas reais, todas confirmadas.
+
+**Detalhe de ferramenta:** a Admin API do Supabase **recusa** a secret key vinda
+do `Invoke-RestMethod` do PowerShell (`Forbidden use of secret API key in
+browser`). Para falar com `/auth/v1/admin/*` fora do runtime do Next, use Node
+(`node --env-file web/.env.local arquivo.mjs`) com `@supabase/supabase-js`.

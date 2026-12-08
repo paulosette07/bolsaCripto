@@ -298,3 +298,33 @@ execução; sem e-mail em nenhum passo).
 
 **Pendências:** aplicar `0004_confirm_pending_users.sql` no projeto Supabase e
 publicar a web (`vercel --prod`). O desktop **não** mudou nesta entrega.
+## Release 1.9.0 publicada (2026-12-08) — correção da seção anterior
+
+A seção "Cadastro sem confirmação por e-mail" citava
+`0004_confirm_pending_users.sql` e tratava aplicá-la como pendência. **Nada disso
+vale:** a migração foi **descartada e apagada** — o `/database/query` da Management
+API não é dono de `auth.users` (`42501: must be owner of table users`) e a contagem
+mostrou **0 contas pendentes**. A liberação de conta antiga virou código
+(`confirmExistingAccount` em `web/lib/auth/account-creation.ts`, via `generateLink`
++ `updateUserById`).
+
+Publicação concluída:
+
+| Alvo | Estado |
+| --- | --- |
+| Supabase | nada a aplicar — 3 contas, todas com `email_confirmed_at` preenchido |
+| Vercel | produção `bolsa-monitor-c4f7bjqr2`, `Ready in 26s`, alias `bolsa-monitor.vercel.app` |
+| GitHub | `fc407a7` (web) + `ce65500` (release); tag `v1.9.0` |
+| Release | `474290424` — setup 67,97 MB, msi 67,23 MB, zip 78,93 MB, todos `uploaded` |
+
+**Cadastro provado em produção** por navegador real: `/cadastro` → preencher →
+*Criar conta* → `/painel` autenticado, sem e-mail nenhum. Usuário de teste apagado
+depois (`confirmed=true` antes da remoção).
+
+Gates desta versão: `tsc --noEmit` **0**, `eslint .` **0**, `next build` **0**
+(19 rotas), `dotnet test` **146/146**, `.exe` 1.9.0 aberto em `--demo` (janela
+`Bolsa Monitor`, `FileVersion 1.9.0.0`).
+
+**Ferramenta:** a Admin API do Supabase recusa a secret key via
+`Invoke-RestMethod` do PowerShell (`Forbidden use of secret API key in browser`);
+fora do runtime do Next, use `node --env-file web/.env.local script.mjs`.

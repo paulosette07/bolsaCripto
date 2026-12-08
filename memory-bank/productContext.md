@@ -100,3 +100,15 @@ confirmation" e está **superada**. O que vale agora:
 - **Contas antigas pendentes** continuam válidas: foram liberadas pela migração
   `0004_confirm_pending_users.sql`.
 - **Alertas por e-mail não mudam** — aquele canal é outro e segue como estava.
+### Correção (2026-12-08)
+
+O item acima citava a migração `0004_confirm_pending_users.sql` como forma de
+liberar contas antigas. **Essa migração não existe** — foi descartada porque o
+editor SQL da Management API não tem permissão sobre `auth.users`, e a contagem
+mostrou zero contas pendentes. A liberação acontece no próprio cadastro: ao
+receber "e-mail já cadastrado", o app confirma o e-mail daquela conta
+(`confirmExistingAccount` em `web/lib/auth/account-creation.ts`) e o login passa
+a funcionar na sequência.
+
+O que o usuário vê continua sendo o descrito acima — cadastro imediato, sem
+etapa de e-mail.
