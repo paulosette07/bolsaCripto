@@ -160,3 +160,28 @@ anything with variables goes into a `.ps1` file first.
 9. **`replace_in_file` does not match inside `memory-bank/*.md`** (CRLF +
    encoding mismatch on these files, even for ASCII-only fragments). Rewrite
    those files with `write_to_file` instead of trying repeatedly.
+## Atualização 2026-12-08 — cadastro sem confirmação por e-mail
+
+Muda o que estava escrito acima em dois pontos:
+
+1. **Variáveis de ambiente:** `NEXT_PUBLIC_SITE_URL` **não existe mais** (saiu
+   de `lib/env.ts` e de `.env.local.example`). Ela só servia para montar o link
+   do e-mail de confirmação, e o módulo que a lia (`lib/config/site-url.ts`) foi
+   removido. `SUPABASE_SERVICE_ROLE_KEY` deixou de ser "só cron": agora é
+   **obrigatória para o cadastro**, porque é a Admin API que cria o usuário com
+   `email_confirm: true`.
+
+2. **Gotcha #2 (allow-list de URL no Supabase)** só vale para e-mails que o
+   GoTrue ainda envie por conta própria (ex.: recuperação de senha disparada
+   pelo painel). O cadastro do app **não envia e-mail nenhum**, então *Site URL*
+   e *Redirect URLs* não influenciam mais a criação de conta.
+
+Fluxo atual: `web/app/actions/auth.ts` (Server Action `signUpAction`) →
+`web/lib/auth/account-creation.ts` (`admin.auth.admin.createUser` com
+`email_confirm: true`) → `signInWithPassword` → `redirect('/painel')`. Sem
+service role, cai em `signUp` e só aceita o resultado quando a sessão volta
+preenchida (projeto com confirmação desligada).
+
+Removidos: `lib/auth/confirmation-email.ts`, `lib/email/confirmation-template.ts`,
+`lib/config/site-url.ts`. `lib/email` continua responsável **apenas** pelo e-mail
+de alerta de preço.

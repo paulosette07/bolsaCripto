@@ -276,3 +276,25 @@ exercitadas — o app subiu com janela `Bolsa Monitor` em `1.8.2.0`.
 Artefatos republicados na release `v1.8.2` (setup 67,94 MB, msi 67,19 MB, zip
 78,93 MB, todos `uploaded`), porque o `setup.exe` publicado antes carregava o tema
 com o rótulo cortado.
+## Cadastro sem confirmação por e-mail (2026-12-08)
+
+O cadastro deixou de pedir confirmação por e-mail. **Corrige duas linhas acima:**
+"Auth: login, signup, e-mail confirmation, callback/confirm routes" e "Signup
+confirmation on the right domain" descrevem o fluxo antigo e estão **superadas**.
+
+| Área | Estado | Onde |
+| --- | --- | --- |
+| Cadastro direto, conta já confirmada (Admin API `email_confirm: true`) + login na mesma requisição | ✅ verificado contra o Supabase em 2026-12-08 | `web/lib/auth/account-creation.ts`, `web/app/actions/auth.ts` |
+| Tela de cadastro sem etapa de e-mail (sucesso = redireciona para `/painel`) | ✅ | `web/app/(auth)/cadastro/register-form.tsx` |
+| Contas pendentes do fluxo antigo liberadas | ✅ migração escrita (aplicar como as demais, manualmente) | `web/supabase/migrations/0004_confirm_pending_users.sql` |
+| Envio de e-mail de confirmação removido (template, `site-url`, `NEXT_PUBLIC_SITE_URL`) | ✅ | deletados `lib/auth/confirmation-email.ts`, `lib/email/confirmation-template.ts`, `lib/config/site-url.ts` |
+| Alerta de preço por e-mail | ✅ intacto, não mudou | `web/lib/email/*`, `web/lib/alerts/run.ts` |
+
+Gates re-executados em 2026-12-08: `tsc --noEmit` **exit 0**, `eslint .`
+**exit 0**, `next build` **exit 0** (19 rotas). Teste real:
+`node --env-file web/.env.local web/probe-signup.mjs` → `ADMIN_CREATE_OK`,
+`SIGNIN: OK`, `CLEANUP: OK` (usuário descartável criado e apagado na mesma
+execução; sem e-mail em nenhum passo).
+
+**Pendências:** aplicar `0004_confirm_pending_users.sql` no projeto Supabase e
+publicar a web (`vercel --prod`). O desktop **não** mudou nesta entrega.

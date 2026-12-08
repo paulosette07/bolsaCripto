@@ -1,13 +1,13 @@
 'use client';
 
-import { Loader2, MailCheck, UserPlus } from 'lucide-react';
+import { Loader2, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useActionState } from 'react';
 
 import { signUpAction } from '@/app/actions/auth';
 import { initialAuthState } from '@/lib/forms/states';
 import { Alert } from '@/components/ui/alert';
-import { Button, buttonClasses } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -15,47 +15,14 @@ const MIN_PASSWORD_LENGTH = 8;
 export function RegisterForm() {
   const [state, formAction, isPending] = useActionState(signUpAction, initialAuthState);
 
-  // Cadastro concluído: o Supabase exige confirmação por e-mail antes do login.
-  if (state.status === 'success') {
-    return (
-      <div className="animate-rise">
-        <span className="flex size-11 items-center justify-center rounded-[10px] border border-up/30 bg-up/8 text-up">
-          <MailCheck className="size-5" aria-hidden="true" strokeWidth={2} />
-        </span>
-
-        <h2 className="mt-5 text-xl font-semibold tracking-tight text-ink">
-          Confirme seu e-mail
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-          Enviamos um link de ativação
-          {state.email ? (
-            <>
-              {' '}
-              para <span className="font-medium text-ink">{state.email}</span>
-            </>
-          ) : null}
-          . Sua conta só é liberada depois da confirmação — é assim que garantimos que a
-          carteira e os alertas pertencem a você.
-        </p>
-
-        <Alert tone="info" className="mt-5">
-          Não chegou? Verifique a caixa de spam. O link expira em 24 horas e só pode ser usado
-          uma vez.
-        </Alert>
-
-        <Link href="/login" className={buttonClasses('secondary', 'md', 'mt-6 w-full')}>
-          Voltar para o login
-        </Link>
-      </div>
-    );
-  }
-
+  // O cadastro não pede confirmação por e-mail: em caso de sucesso a própria
+  // ação redireciona para /painel já autenticado. Só resta o estado de erro.
   return (
     <div className="animate-rise">
       <header className="mb-7">
         <h2 className="text-xl font-semibold tracking-tight text-ink">Criar conta</h2>
         <p className="mt-1.5 text-sm text-ink-muted">
-          Leva menos de um minuto para começar a monitorar.
+          Leva menos de um minuto — sem confirmação por e-mail, sua conta já sai ativa.
         </p>
       </header>
 

@@ -8,8 +8,9 @@ import type { Database } from '@/lib/types/database';
 /**
  * Cliente com `service_role`: **ignora RLS**. Só pode ser importado por código
  * de servidor (o `server-only` acima garante erro de build se um Client
- * Component tentar). Usado exclusivamente por:
- *   - app/api/alerts/check/route.ts (cron de alertas)
+ * Component tentar). Usado por:
+ *   - app/api/alerts/check/route.ts (cron de alertas);
+ *   - lib/auth/account-creation.ts (cadastro já confirmado, sem e-mail).
  *
  * Nunca exponha este módulo a rotas públicas sem validar o CRON_SECRET antes.
  */

@@ -38,7 +38,11 @@ export interface AuthFailure {
 
 export type AuthResult = { ok: true; session: AppSession } | { ok: false; failure: AuthFailure };
 
-const EMAIL_NOT_CONFIRMED = 'Confirme seu e-mail antes de entrar. Verifique a caixa de entrada.';
+/**
+ * Só aparece para contas criadas pelo fluxo antigo de confirmação por e-mail.
+ * A migração 0004 libera essas contas; se ainda acontecer, é caso de suporte.
+ */
+const EMAIL_NOT_CONFIRMED = 'Sua conta ainda não foi liberada. Fale com o suporte para ativar o acesso.';
 
 /**
  * Cliente GoTrue sem persistência: uma instância por request, nada de sessão

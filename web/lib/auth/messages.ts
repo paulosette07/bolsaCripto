@@ -12,8 +12,10 @@ const MESSAGE_MAP: readonly { match: RegExp; message: string }[] = [
     message: 'E-mail ou senha incorretos.'
   },
   {
+    // Conta criada pelo fluxo antigo, que exigia confirmação por e-mail.
+    // A migração 0004 libera essas contas; se ainda aparecer, é caso de suporte.
     match: /email not confirmed/i,
-    message: 'Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.'
+    message: 'Sua conta ainda não foi liberada. Fale com o suporte para ativar o acesso.'
   },
   {
     match: /user already registered|already been registered/i,
@@ -38,7 +40,7 @@ const MESSAGE_MAP: readonly { match: RegExp; message: string }[] = [
   },
   {
     match: /token has expired|invalid token|otp_expired/i,
-    message: 'O link expirou ou já foi usado. Solicite um novo e-mail de confirmação.'
+    message: 'O link expirou ou já foi usado. Solicite um novo.'
   },
   {
     match: /signups not allowed|signup is disabled/i,

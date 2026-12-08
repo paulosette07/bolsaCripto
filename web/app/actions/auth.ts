@@ -3,9 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
-import { sendSignUpConfirmation } from '@/lib/auth/confirmation-email';
+import { createConfirmedAccount } from '@/lib/auth/account-creation';
 import { translateAuthError } from '@/lib/auth/messages';
-import { resolveSiteUrl } from '@/lib/config/site-url';
 import type { AuthFormState } from '@/lib/forms/states';
 import { createClient } from '@/lib/supabase/server';
 
@@ -93,53 +92,37 @@ export async function signUpAction(
     return { status: 'error', message: 'As senhas não coincidem.', email };
   }
 
-  // Caminho principal: o app gera o token e manda o próprio e-mail, com o link
-  // montado a partir do domínio do request. Isso não depende do *Site URL* nem
-  // da lista de *Redirect URLs* do painel Supabase — que era de onde vinha o
-  // link para `localhost` que os usuários recebiam em produção.
-  const confirmation = await sendSignUpConfirmation({
+  // Sem confirmação por e-mail: a conta nasce ativa (Admin API com
+  // `email_confirm: true`) e o login é feito logo abaixo, na mesma requisição.
+  // Nada é enviado ao usuário — se o provedor de e-mail estiver sem cota ou sem
+  // domínio verificado, o cadastro continua funcionando.
+  const creation = await createConfirmedAccount({
     email,
     password,
     fullName: fullName || null
   });
 
-  if (confirmation.status === 'sent') {
+  if (creation.status === 'exists') {
     return {
-      status: 'success',
-      message: `Enviamos um link de confirmação para ${email}. Abra o e-mail para ativar sua conta.`,
+      status: 'error',
+      message: 'Este e-mail já está cadastrado. Tente entrar.',
       email
     };
   }
 
-  // Sem credencial de administração/provedor, cai no fluxo do Supabase (o mesmo
-  // de antes): pior link é melhor do que cadastro que não acontece.
-  const emailRedirectTo = await resolveSiteUrl('/auth/callback?next=/painel');
+  if (creation.status === 'failed') {
+    return { status: 'error', message: creation.message, email };
+  }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: { full_name: fullName || null },
-      emailRedirectTo
-    }
-  });
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
     return { status: 'error', message: translateAuthError(error.message), email };
   }
 
-  // Sessão imediata = confirmação de e-mail desligada no projeto.
-  if (data.session) {
-    revalidatePath('/', 'layout');
-    redirect('/painel');
-  }
-
-  return {
-    status: 'success',
-    message: `Enviamos um link de confirmação para ${email}. Abra o e-mail para ativar sua conta.`,
-    email
-  };
+  revalidatePath('/', 'layout');
+  redirect('/painel');
 }
 
 export async function signOutAction(): Promise<void> {

@@ -14,8 +14,6 @@ import type {
 } from './types';
 
 export { renderAlertEmail } from './template';
-export { renderConfirmationEmail } from './confirmation-template';
-export type { ConfirmationEmailInput } from './confirmation-template';
 export type {
   AlertEmailPayload,
   OutgoingEmail,
@@ -64,7 +62,7 @@ function pickSender(): SendRawEmailFn {
 }
 
 /**
- * Envia um e-mail já renderizado (confirmação de cadastro, por exemplo).
+ * Envia um e-mail já renderizado.
  * É o canal cru: quem chama escolhe o template.
  */
 export async function sendEmail(email: OutgoingEmail): Promise<SendEmailResult> {

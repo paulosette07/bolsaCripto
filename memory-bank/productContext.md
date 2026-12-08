@@ -84,3 +84,19 @@ mode.
 
 Desktop mirrors Painel, Mercado, Carteira and Alertas as WPF views with the same
 capabilities, plus a login window.
+## Atualização 2026-12-08 — cadastro sem confirmação por e-mail
+
+A linha `/login`, `/cadastro` na tabela de telas acima citava "e-mail
+confirmation" e está **superada**. O que vale agora:
+
+- **Cadastro é imediato.** O usuário preenche nome/e-mail/senha e já entra
+  autenticado em `/painel`; nenhum e-mail é enviado e nenhuma etapa de ativação
+  existe. Motivo: o projeto não tem provedor de e-mail configurado (o SMTP
+  embutido do Supabase limita a 2 e-mails/hora), então a confirmação nunca
+  chegava e a conta ficava inutilizável.
+- **Consequência de UX:** a tela de "confirme seu e-mail" desapareceu. O que o
+  usuário vê é o painel, ou uma mensagem de erro clara (e-mail já cadastrado,
+  senha curta, senhas diferentes).
+- **Contas antigas pendentes** continuam válidas: foram liberadas pela migração
+  `0004_confirm_pending_users.sql`.
+- **Alertas por e-mail não mudam** — aquele canal é outro e segue como estava.

@@ -4,16 +4,15 @@ import type { Currency } from '@/lib/market/types';
 /**
  * Contrato de e-mail do app.
  *
- * Dois usos, o mesmo canal:
+ * O canal entrega o **alerta de preço**: `AlertEmailPayload` é renderizado por
+ * `renderAlertEmail` e enviado a quem configurou o alerta.
  *
- *  1. **alerta de preço** — `AlertEmailPayload`, renderizado por
- *     `renderAlertEmail` e enviado a quem configurou o alerta;
- *  2. **link de confirmação de cadastro** — `OutgoingEmail` já renderizado,
- *     enviado ao usuário que acabou de se cadastrar.
+ * Provedor (Resend ou SMTP) recebe sempre um `OutgoingEmail` já renderizado:
+ * assim existe um só lugar que fala com o provedor, e o texto de cada e-mail
+ * fica num template separado.
  *
- * O canal (Resend ou SMTP) recebe sempre um `OutgoingEmail`: assim existe um só
- * lugar que fala com o provedor, e o texto de cada e-mail fica num template
- * separado.
+ * O cadastro **não** passa por aqui — a conta nasce confirmada, sem link por
+ * e-mail (ver `lib/auth/account-creation.ts`).
  */
 
 export interface AlertEmailPayload {

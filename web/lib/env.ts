@@ -9,10 +9,9 @@
 /**
  * Valores embutidos no bundle do cliente. Devem existir em build-time.
  *
- * `NEXT_PUBLIC_SITE_URL` não entra aqui de propósito: o domínio dos links de
- * e-mail vem do próprio request (`lib/config/site-url.ts`). A variável segue
- * aceita como fallback de servidor, mas um deploy feito com o `.env.local` de
- * desenvolvimento não gera mais links para localhost.
+ * Só o necessário para falar com o Supabase: as páginas usam o cliente público
+ * (`@supabase/ssr`) e toda escrita passa por Server Actions/Route Handlers.
+ * Segredos (service role, provedor de e-mail) ficam fora daqui de propósito.
  */
 export const publicEnv = {
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',

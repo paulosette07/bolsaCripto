@@ -624,3 +624,40 @@ Os três assets da release foram republicados (setup 67,94 MB, msi 67,19 MB, zip
 `digest` devolvido pela API ficou em cache e divergiu do build local; o download
 do asset foi conferido por SHA-256 e bate com o arquivo local
 (`d102a9e4405b08ceb3a4012d4b60367b0df3592051bf11d47b6331adce6e749a`).
+## Cadastro sem confirmação por e-mail (2026-12-08)
+
+Pedido do usuário: o e-mail de confirmação **nunca chegava** (produção segue sem
+`RESEND_API_KEY`/SMTP, e o SMTP embutido do Supabase tem cota de 2/h), então todo
+cadastro virava uma conta pendente que ninguém conseguia ativar. A decisão foi
+remover a etapa: **o cadastro é aceito direto**, pelo site ou pelo app.
+
+| Peça | Onde | Papel |
+| --- | --- | --- |
+| `createConfirmedAccount` | `web/lib/auth/account-creation.ts` | cria o usuário com `email_confirm: true` pela Admin API (service role) |
+| `signUpAction` reescrita | `web/app/actions/auth.ts` | cria a conta, faz `signInWithPassword` na mesma requisição e redireciona para `/painel` |
+| `RegisterForm` sem tela de sucesso | `web/app/(auth)/cadastro/register-form.tsx` | só resta o estado de erro; sucesso = redirecionamento |
+| `0004_confirm_pending_users.sql` | `web/supabase/migrations/` | confirma (`email_confirmed_at = now()`) as contas que ficaram pendentes no fluxo antigo |
+| Mensagens | `web/lib/auth/messages.ts`, `web/lib/app-api/auth.ts` | "email not confirmed" agora é caso de suporte, não instrução para abrir e-mail |
+
+**Removido (código órfão):** `lib/auth/confirmation-email.ts`,
+`lib/email/confirmation-template.ts`, `lib/config/site-url.ts` (só existia para
+montar o link do e-mail), os exports de template em `lib/email/index.ts` e a
+variável `NEXT_PUBLIC_SITE_URL` (documentação + `lib/env.ts`). O envio de alerta
+por e-mail continua intacto — o cadastro é que não manda mais nada.
+
+**Contrato que ficou de pé:** `POST /api/app/auth/sign-in` segue igual; contas
+antigas pendentes voltam a entrar depois da migração 0004. O caminho de reserva
+(sem `SUPABASE_SERVICE_ROLE_KEY`) usa `signUp` e só aceita o resultado quando o
+projeto já dispensa a confirmação (sessão volta preenchida); se o painel ainda
+exigir confirmação, o cadastro falha com mensagem clara em vez de criar conta
+inutilizável.
+
+**Verificado em 2026-12-08:** `tsc --noEmit`, `eslint .` e `next build` com
+**exit 0** (19 rotas, `/cadastro` presente) e um teste real contra o projeto
+Supabase com `node --env-file web/.env.local` — `ADMIN_CREATE_OK`,
+`SIGNIN: OK` sem nenhum e-mail, `CLEANUP: OK` (usuário de teste
+`probe-cadastro-*@bolsamonitor.test` apagado na mesma execução).
+
+**Nota para a próxima release:** `desktop` não mudou. Se o site for publicado,
+o `NEXT_PUBLIC_SITE_URL` que ainda existe na Vercel fica sem uso — pode ser
+removido de lá sem efeito colateral.
