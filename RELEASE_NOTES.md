@@ -1,3 +1,55 @@
+# Versão 1.9.0 — cadastro direto, sem esperar e-mail de confirmação
+
+## Por que esta versão existe
+
+O cadastro criava a conta **pendente** e mandava um e-mail de confirmação. Só que esse
+e-mail nunca chegava: o projeto não tem provedor de e-mail próprio e o SMTP embutido do
+Supabase tem cota de **2 mensagens por hora**. Resultado: quem se cadastrava ficava com uma
+conta que **não podia ser ativada**, e o login respondia "e-mail não confirmado" para
+sempre.
+
+## O que muda
+
+### 1. Cadastro entra direto no painel (web)
+
+Ao enviar o formulário de `/cadastro`, a conta é criada **já confirmada** pela API de
+administração do Supabase e a sessão é aberta na mesma requisição — o usuário cai no
+Painel sem passar por nenhuma etapa de ativação. Nenhum e-mail é enviado no cadastro.
+
+- a tela "Confirme seu e-mail" deixou de existir;
+- e-mail já cadastrado responde "Este e-mail já está cadastrado. Tente entrar.";
+- quem já tinha uma conta presa na confirmação é liberado automaticamente na próxima
+  tentativa de cadastro com o mesmo e-mail.
+
+### 2. Código de confirmação por e-mail removido (web)
+
+Saíram o gerador de link (`lib/auth/confirmation-email.ts`), o template
+(`lib/email/confirmation-template.ts`) e o resolvedor de domínio
+(`lib/config/site-url.ts`) — junto com a variável `NEXT_PUBLIC_SITE_URL`, que só servia
+para montar esse link. O envio de **alerta de preço** por e-mail não mudou.
+
+### 3. Desktop
+
+O aplicativo é **o mesmo da 1.8.2**: nada muda na tela, nos dados ou no instalador. A
+versão subiu para que a atualização automática leve todo mundo ao pacote mais recente e
+para manter instalador e release com o mesmo número.
+
+### 4. Instalador
+
+Continua o mesmo da 1.8.2: `BolsaMonitor-win-x64-1.9.0-setup.exe`, em português, com a
+marca do app, instalação por usuário (sem UAC) e o botão **Iniciar Bolsa Monitor** no fim.
+Também são publicados o `.msi` (usado pela atualização silenciosa) e o `.zip` portátil.
+
+---
+
+## Verificação
+
+- `tsc --noEmit`, `eslint .` e `next build` verdes (19 rotas).
+- Cadastro real contra o Supabase: conta criada, login imediato sem nenhum e-mail e
+  usuário de teste removido na mesma execução.
+- Web publicada na Vercel e conferida em `https://bolsa-monitor.vercel.app`.
+- `dotnet test` do desktop: 146/146.
+
 # Versão 1.8.2 — instalador com a cara do app, em português, e a opção de abrir no fim
 
 ## Por que esta versão existe
