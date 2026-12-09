@@ -10,9 +10,6 @@ using BolsaMonitor.Desktop.Charts;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using LiveChartsCore;
-using LiveChartsCore.SkiaSharpView;
-
 namespace BolsaMonitor.Desktop.ViewModels;
 
 /// <summary>Opção do seletor de período.</summary>
@@ -137,13 +134,57 @@ public sealed partial class MarketViewModel : PageViewModel
     private string _updatedAtText = string.Empty;
 
     [ObservableProperty]
-    private ISeries[] _chartSeries = Array.Empty<ISeries>();
+    private IReadOnlyList<HistoryPoint> _chartPoints = Array.Empty<HistoryPoint>();
 
     [ObservableProperty]
-    private Axis[] _chartXAxes = Array.Empty<Axis>();
+    private DisplayCurrency _chartCurrency = DisplayCurrency.Brl;
 
     [ObservableProperty]
-    private Axis[] _chartYAxes = Array.Empty<Axis>();
+    private ChartHoverInfo? _hoverPoint;
+
+    /// <summary>Preço exibido no topo: segue o cursor sobre o gráfico ou mostra a cotação atual.</summary>
+    public string DisplayPriceText =>
+        HoverPoint is { } hover
+            ? BrlFormat.Price(hover.Price, hover.Currency)
+            : PriceText;
+
+    /// <summary>Variação percentual exibida no topo (do período ao passar o mouse; do dia em repouso).</summary>
+    public decimal DisplayChangePercent =>
+        HoverPoint is { } hover ? hover.DeltaPercent : ChangePercent;
+
+    /// <summary>Variação absoluta correspondente no cabeçalho.</summary>
+    public string DisplayChangeValueText =>
+        HoverPoint is { } hover
+            ? BrlFormat.SignedCurrency(hover.DeltaValue, hover.Currency)
+            : ChangeValueText;
+
+    /// <summary>Legenda temporal do topo: data/hora exata do ponto ou última atualização.</summary>
+    public string DisplayTimestampText =>
+        HoverPoint is { } hover
+            ? $"No gráfico · {hover.FormattedTimestamp}"
+            : UpdatedAtText;
+
+    public bool IsHoveringChart => HoverPoint is not null;
+
+    partial void OnPriceTextChanged(string value) => OnPropertyChanged(nameof(DisplayPriceText));
+
+    partial void OnChangePercentChanged(decimal value) => OnPropertyChanged(nameof(DisplayChangePercent));
+
+    partial void OnChangeValueTextChanged(string value) => OnPropertyChanged(nameof(DisplayChangeValueText));
+
+    partial void OnUpdatedAtTextChanged(string value) => OnPropertyChanged(nameof(DisplayTimestampText));
+
+    partial void OnHoverPointChanged(ChartHoverInfo? value)
+    {
+        OnPropertyChanged(nameof(DisplayPriceText));
+        OnPropertyChanged(nameof(DisplayChangePercent));
+        OnPropertyChanged(nameof(DisplayChangeValueText));
+        OnPropertyChanged(nameof(DisplayTimestampText));
+        OnPropertyChanged(nameof(IsHoveringChart));
+    }
+
+    [RelayCommand]
+    private void UpdateChartHover(ChartHoverInfo? hover) => HoverPoint = hover;
 
     [ObservableProperty]
     private MarketRange _selectedRange = MarketRange.OneMonth;
@@ -459,7 +500,7 @@ public sealed partial class MarketViewModel : PageViewModel
             .GetHistoryAsync(resolved, range, currency, cancellationToken)
             .ConfigureAwait(true);
 
-        ApplyChart(history.Points, quote.ChangePercent);
+        ApplyChart(history.Points, currency);
         UpdateCurrentFavoriteState();
 
         await LoadDividendsAsync(quote, cancellationToken).ConfigureAwait(true);
@@ -671,12 +712,11 @@ public sealed partial class MarketViewModel : PageViewModel
         }
     }
 
-    private void ApplyChart(IReadOnlyList<HistoryPoint> points, decimal changePercent)
+    private void ApplyChart(IReadOnlyList<HistoryPoint> points, DisplayCurrency currency)
     {
-        ChartSeries = PriceChartFactory.BuildSeries(points, changePercent);
-        ChartXAxes = PriceChartFactory.BuildXAxes(points);
-        var (min, max) = PriceChartFactory.ComputeRange(points);
-        ChartYAxes = PriceChartFactory.BuildYAxes(min, max);
+        HoverPoint = null;
+        ChartCurrency = currency;
+        ChartPoints = points;
     }
 
     private void SelectRange(MarketRange range)

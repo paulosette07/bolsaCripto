@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+             xmlns:charts="clr-namespace:BolsaMonitor.Desktop.Charts"
              xmlns:vm="clr-namespace:BolsaMonitor.Desktop.ViewModels"
              xmlns:views="clr-namespace:BolsaMonitor.Desktop.Views"
              mc:Ignorable="d"
@@ -225,22 +225,22 @@
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                            <TextBlock Text="{Binding PriceText}"
+                            <TextBlock Text="{Binding DisplayPriceText}"
                                        Style="{StaticResource Numeric}"
                                        FontSize="28"
                                        HorizontalAlignment="Right" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
-                                <TextBlock Text="{Binding ChangePercent, Converter={StaticResource Percent}}"
+                                <TextBlock Text="{Binding DisplayChangePercent, Converter={StaticResource Percent}}"
                                            FontFamily="{StaticResource NumericFont}"
                                            FontSize="13"
-                                           Foreground="{Binding ChangePercent, Converter={StaticResource ChangeBrush}}" />
-                                <TextBlock Text="{Binding ChangeValueText}"
+                                           Foreground="{Binding DisplayChangePercent, Converter={StaticResource ChangeBrush}}" />
+                                <TextBlock Text="{Binding DisplayChangeValueText}"
                                            FontFamily="{StaticResource NumericFont}"
                                            FontSize="13"
                                            Margin="8,0,0,0"
                                            Foreground="{StaticResource InkMutedBrush}" />
                             </StackPanel>
-                            <TextBlock Text="{Binding UpdatedAtText}"
+                            <TextBlock Text="{Binding DisplayTimestampText}"
                                        Style="{StaticResource Caption}"
                                        HorizontalAlignment="Right"
                                        Margin="0,4,0,0" />
@@ -294,14 +294,11 @@
                         </ItemsControl>
                     </StackPanel>
 
-                    <lvc:CartesianChart Series="{Binding ChartSeries}"
-                                        XAxes="{Binding ChartXAxes}"
-                                        YAxes="{Binding ChartYAxes}"
-                                        Height="330"
-                                        Background="Transparent"
-                                        Margin="0,14,0,0"
-                                        TooltipPosition="Hidden"
-                                        LegendPosition="Hidden" />
+                    <charts:InteractivePriceChart Points="{Binding ChartPoints}"
+                                                  Currency="{Binding ChartCurrency}"
+                                                  HoverCommand="{Binding UpdateChartHoverCommand}"
+                                                  ChartHeight="340"
+                                                  Margin="0,14,0,0" />
                 </StackPanel>
             </Border>
 

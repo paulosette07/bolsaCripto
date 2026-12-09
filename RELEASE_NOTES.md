@@ -1,3 +1,38 @@
+# Versão 1.11.0 — gráfico interativo profissional (Web + Windows)
+
+## Por que esta versão existe
+
+O gráfico de preços no aplicativo Windows era estático (sem tooltip, sem mira, sem zoom e colorido pela variação de 24h mesmo quando o ativo caía no período selecionado), e o gráfico da Web tinha apenas um tooltip básico. Agora os dois aplicativos entregam um gráfico financeiro interativo no padrão de plataformas grandes (TradingView, Google Finance, Yahoo Finance e CoinGecko).
+
+## O que muda
+
+### 1. Leitura interativa ao vivo (crosshair, eixos e cabeçalho)
+
+- **Crosshair completo:** passar o mouse trava linhas guia vertical e horizontal no ponto mais próximo com marcador luminoso, pílula de preço no **eixo Y à direita**, pílula de data/hora no **eixo X** e cartão HUD flutuante (que inverte de lado perto das bordas).
+- **Cabeçalho dinâmico:** ao percorrer o gráfico, o preço grande, a variação e o horário no topo da tela acompanham o ponto sob o cursor em tempo real e retornam à cotação atual ao sair.
+- **Cor fiel ao período:** linha, gradiente vertical e pílula do último preço no eixo Y refletem a direção do recorte visível, com linha pontilhada de referência na abertura do período.
+
+### 2. Zoom, navegação, régua de medição e ferramentas de análise
+
+- **Zoom e pan:** roda do mouse aplica zoom ancorado no cursor (ou botões `−`, `+` e `Resetar`), arraste horizontal percorre a série quando ampliado com auto-ajuste do eixo Y e duplo clique (ou `Esc`) volta a 100%.
+- **Medição de trecho:** arraste entre dois pontos (ou ative **Medir** / segure `Shift` + arraste) para destacar o intervalo com variação percentual, diferença absoluta, preços inicial/final e duração.
+- **Resumo do período e extremos:** faixa superior com variação do recorte, **Abert.**, **Máx.** e **Mín.**, além de marcadores discretos de pico e fundo direto na curva.
+- **Controles extras:** alternância **Área / Linha**, sobreposição de **Média Móvel (`MM`)** adaptativa e **escala logarítmica (`Log`)**.
+
+### 3. Aplicativo Windows mais leve (`1.11.0`)
+
+- O novo controle vetorial nativo em WPF substitui o LiveCharts/SkiaSharp, removendo os binários nativos pesados do pacote e deixando o aplicativo mais rápido e leve.
+- Novos `BolsaMonitor-win-x64-1.11.0-setup.exe`, `.msi` e `.zip`.
+- **Banco de dados:** nenhuma migração nesta versão.
+
+---
+
+## Verificação
+
+- Web: `tsc --noEmit`, `eslint .` e `next build` verdes e deploy publicado na Vercel.
+- Desktop: `dotnet build` (`Release`, 0 avisos, 0 erros) e `dotnet test`: **160/160** aprovados (9 novos testes em `PriceChartMathTests`).
+- Interface Windows (`--demo`): barra de estatísticas (`Abert.`, `Máx.`, `Mín.`), alternância `Área`/`Linha`, `MM`, `Log`, `Medir` e fluxo de zoom (`+` → `Resetar`) verificados no executável publicado.
+
 # Versão 1.10.0 — SMTP por conta (Web + Windows) e alerta único por cruzamento
 
 ## Por que esta versão existe

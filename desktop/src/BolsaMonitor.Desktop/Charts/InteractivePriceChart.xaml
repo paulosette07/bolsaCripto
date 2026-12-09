@@ -1,0 +1,255 @@
+<UserControl x:Class="BolsaMonitor.Desktop.Charts.InteractivePriceChart"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:charts="clr-namespace:BolsaMonitor.Desktop.Charts"
+             Background="Transparent">
+
+    <UserControl.Resources>
+        <Style x:Key="ChartToolToggle" TargetType="ToggleButton">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource InkMutedBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Root"
+                                Background="Transparent"
+                                BorderBrush="{StaticResource LineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="8,3">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource LineStrongBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource UpBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource UpBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ChartMaToggle" TargetType="ToggleButton" BasedOn="{StaticResource ChartToolToggle}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Root"
+                                Background="Transparent"
+                                BorderBrush="{StaticResource LineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="8,3">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource LineStrongBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{StaticResource WarnSoftBrush}" />
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource WarnBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource WarnBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ChartToolButton" TargetType="Button">
+            <Setter Property="FontFamily" Value="{StaticResource NumericFont}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource InkMutedBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Root"
+                                Background="Transparent"
+                                BorderBrush="{StaticResource LineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="8,3">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{StaticResource SurfaceAltBrush}" />
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{StaticResource LineStrongBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Root" Property="Opacity" Value="0.72" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ChartStyleRadio" TargetType="RadioButton">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource InkMutedBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Root"
+                                Background="Transparent"
+                                CornerRadius="5"
+                                Padding="8,3">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{StaticResource SurfaceRaisedBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <!-- Barra superior: resumo do período visível à esquerda + ferramentas interativas à direita -->
+        <Grid x:Name="ToolbarRow" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Resumo dinâmico da janela visível -->
+            <WrapPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                <Border x:Name="PeriodChangeBadge"
+                        Background="{StaticResource UpSoftBrush}"
+                        CornerRadius="6"
+                        Padding="8,3"
+                        Margin="0,0,12,2"
+                        Visibility="Collapsed">
+                    <TextBlock x:Name="PeriodChangeText"
+                               FontFamily="{StaticResource NumericFont}"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource UpBrush}" />
+                </Border>
+
+                <StackPanel x:Name="StatsPanel"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed">
+                    <TextBlock Text="Abert." Style="{StaticResource Caption}" Margin="0,0,4,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="OpenStatText" Style="{StaticResource NumericSmall}" Foreground="{StaticResource InkBrush}" Margin="0,0,12,0" VerticalAlignment="Center" />
+
+                    <TextBlock Text="Máx." Style="{StaticResource Caption}" Margin="0,0,4,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="HighStatText" Style="{StaticResource NumericSmall}" Foreground="{StaticResource UpBrush}" Margin="0,0,12,0" VerticalAlignment="Center" />
+
+                    <TextBlock Text="Mín." Style="{StaticResource Caption}" Margin="0,0,4,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="LowStatText" Style="{StaticResource NumericSmall}" Foreground="{StaticResource DownBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+            </WrapPanel>
+
+            <!-- Ferramentas de análise e zoom -->
+            <StackPanel x:Name="ToolsPanel"
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center">
+
+                <!-- Área / Linha -->
+                <Border Background="{StaticResource CanvasBrush}"
+                        BorderBrush="{StaticResource LineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="2"
+                        Margin="0,0,6,0">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="AreaStyleRadio"
+                                     Style="{StaticResource ChartStyleRadio}"
+                                     Content="Área"
+                                     IsChecked="True"
+                                     Checked="OnStyleChanged" />
+                        <RadioButton x:Name="LineStyleRadio"
+                                     Style="{StaticResource ChartStyleRadio}"
+                                     Content="Linha"
+                                     Checked="OnStyleChanged" />
+                    </StackPanel>
+                </Border>
+
+                <ToggleButton x:Name="MaToggle"
+                              Style="{StaticResource ChartMaToggle}"
+                              Content="MM"
+                              ToolTip="Exibir média móvel simples (SMA) sobre o gráfico"
+                              Click="OnMaToggleClick" />
+
+                <ToggleButton x:Name="LogToggle"
+                              Style="{StaticResource ChartToolToggle}"
+                              Content="Log"
+                              ToolTip="Alternar escala vertical logarítmica"
+                              Click="OnLogToggleClick" />
+
+                <ToggleButton x:Name="MeasureToggle"
+                              Style="{StaticResource ChartToolToggle}"
+                              Content="Medir"
+                              ToolTip="Arraste entre dois pontos do gráfico para medir a variação"
+                              Click="OnMeasureToggleClick" />
+
+                <Button Style="{StaticResource ChartToolButton}"
+                        Content="−"
+                        ToolTip="Afastar zoom"
+                        Click="OnZoomOutClick" />
+
+                <Button Style="{StaticResource ChartToolButton}"
+                        Content="+"
+                        ToolTip="Aproximar zoom"
+                        Click="OnZoomInClick" />
+
+                <Button x:Name="ResetZoomButton"
+                        Style="{StaticResource ChartToolButton}"
+                        Content="Resetar"
+                        FontFamily="{StaticResource UiFont}"
+                        Foreground="{StaticResource UpBrush}"
+                        ToolTip="Voltar ao zoom 100% (ou duplo clique no gráfico)"
+                        Visibility="Collapsed"
+                        Click="OnResetZoomClick" />
+
+                <Button x:Name="ClearMeasureButton"
+                        Style="{StaticResource ChartToolButton}"
+                        Content="Limpar"
+                        FontFamily="{StaticResource UiFont}"
+                        Margin="0"
+                        ToolTip="Limpar medição de trecho (Esc)"
+                        Visibility="Collapsed"
+                        Click="OnClearMeasureClick" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Área principal do gráfico vetorial interativo -->
+        <charts:PriceChartCanvas x:Name="ChartCanvas" Height="340" />
+
+        <!-- Legenda discreta dos gestos -->
+        <TextBlock x:Name="HintText"
+                   Text="Passe o mouse para inspecionar · Role para zoom · Arraste para medir (ou mover ampliado) · Duplo clique reseta"
+                   Style="{StaticResource Caption}"
+                   FontSize="10"
+                   Margin="2,6,0,0" />
+    </StackPanel>
+</UserControl>

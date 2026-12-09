@@ -14,9 +14,6 @@ using BolsaMonitor.Desktop.Charts;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-using LiveChartsCore;
-using LiveChartsCore.SkiaSharpView;
-
 namespace BolsaMonitor.Desktop.ViewModels;
 
 /// <summary>
@@ -179,13 +176,40 @@ public sealed partial class DashboardViewModel : PageViewModel
     private string _featuredRange = "1 mês";
 
     [ObservableProperty]
-    private ISeries[] _chartSeries = Array.Empty<ISeries>();
+    private IReadOnlyList<HistoryPoint> _chartPoints = Array.Empty<HistoryPoint>();
 
     [ObservableProperty]
-    private Axis[] _chartXAxes = Array.Empty<Axis>();
+    private DisplayCurrency _chartCurrency = DisplayCurrency.Brl;
 
     [ObservableProperty]
-    private Axis[] _chartYAxes = Array.Empty<Axis>();
+    private ChartHoverInfo? _hoverPoint;
+
+    public string DisplayFeaturedPriceText =>
+        HoverPoint is { } hover
+            ? BrlFormat.Price(hover.Price, hover.Currency)
+            : FeaturedPriceText;
+
+    public decimal DisplayFeaturedChangePercent =>
+        HoverPoint is { } hover ? hover.DeltaPercent : FeaturedChangePercent;
+
+    public string DisplayFeaturedHintText =>
+        HoverPoint is { } hover ? hover.FormattedTimestamp : FeaturedName;
+
+    partial void OnFeaturedPriceTextChanged(string value) => OnPropertyChanged(nameof(DisplayFeaturedPriceText));
+
+    partial void OnFeaturedChangePercentChanged(decimal value) => OnPropertyChanged(nameof(DisplayFeaturedChangePercent));
+
+    partial void OnFeaturedNameChanged(string value) => OnPropertyChanged(nameof(DisplayFeaturedHintText));
+
+    partial void OnHoverPointChanged(ChartHoverInfo? value)
+    {
+        OnPropertyChanged(nameof(DisplayFeaturedPriceText));
+        OnPropertyChanged(nameof(DisplayFeaturedChangePercent));
+        OnPropertyChanged(nameof(DisplayFeaturedHintText));
+    }
+
+    [RelayCommand]
+    private void UpdateChartHover(ChartHoverInfo? hover) => HoverPoint = hover;
 
     public bool HasPositions => TopPositions.Count > 0;
 
@@ -431,7 +455,7 @@ public sealed partial class DashboardViewModel : PageViewModel
             .GetHistoryAsync(resolved, MarketRange.OneMonth, currency, cancellationToken)
             .ConfigureAwait(true);
 
-        ApplyChart(history.Points, quote?.ChangePercent ?? 0m);
+        ApplyChart(history.Points, currency);
     }
 
     private async Task LoadWatchlistAsync(CancellationToken cancellationToken)
@@ -462,12 +486,11 @@ public sealed partial class DashboardViewModel : PageViewModel
         }
     }
 
-    private void ApplyChart(IReadOnlyList<HistoryPoint> points, decimal changePercent)
+    private void ApplyChart(IReadOnlyList<HistoryPoint> points, DisplayCurrency currency)
     {
-        ChartSeries = PriceChartFactory.BuildSeries(points, changePercent);
-        ChartXAxes = PriceChartFactory.BuildXAxes(points);
-        var (min, max) = PriceChartFactory.ComputeRange(points);
-        ChartYAxes = PriceChartFactory.BuildYAxes(min, max);
+        HoverPoint = null;
+        ChartCurrency = currency;
+        ChartPoints = points;
     }
 }
 

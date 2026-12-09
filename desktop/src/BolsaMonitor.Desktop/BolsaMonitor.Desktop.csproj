@@ -47,7 +47,6 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.2.0" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="8.0.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
   </ItemGroup>
@@ -89,8 +88,8 @@
     <Company>Bolsa Monitor</Company>
     <Description>Monitor de cotações da B3 e criptomoedas, com carteira e alertas.</Description>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.10.0</Version>
-    <FileVersion>1.10.0.0</FileVersion>
+    <Version>1.11.0</Version>
+    <FileVersion>1.11.0.0</FileVersion>
     <!-- O `+hash` do git no InformationalVersion é aceito pelo AppVersion, mas
          atrapalha quem lê a versão na tela ou no MSI. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

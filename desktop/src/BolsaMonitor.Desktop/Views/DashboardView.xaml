@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+             xmlns:charts="clr-namespace:BolsaMonitor.Desktop.Charts"
              xmlns:vm="clr-namespace:BolsaMonitor.Desktop.ViewModels"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:DashboardViewModel}"
@@ -179,30 +179,28 @@
                                     <TextBlock Text="{Binding FeaturedRange}" Style="{StaticResource Caption}" />
                                 </Border>
                             </StackPanel>
-                            <TextBlock Text="{Binding FeaturedName}" Style="{StaticResource Caption}" Margin="0,3,0,0" />
+                            <TextBlock Text="{Binding DisplayFeaturedHintText}" Style="{StaticResource Caption}" Margin="0,3,0,0" />
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                            <TextBlock Text="{Binding FeaturedPriceText}"
+                            <TextBlock Text="{Binding DisplayFeaturedPriceText}"
                                        Style="{StaticResource Numeric}"
                                        FontSize="20"
                                        HorizontalAlignment="Right" />
-                            <TextBlock Text="{Binding FeaturedChangePercent, Converter={StaticResource Percent}}"
+                            <TextBlock Text="{Binding DisplayFeaturedChangePercent, Converter={StaticResource Percent}}"
                                        FontFamily="{StaticResource NumericFont}"
                                        FontSize="12"
                                        HorizontalAlignment="Right"
                                        Margin="0,2,0,0"
-                                       Foreground="{Binding FeaturedChangePercent, Converter={StaticResource ChangeBrush}}" />
+                                       Foreground="{Binding DisplayFeaturedChangePercent, Converter={StaticResource ChangeBrush}}" />
                         </StackPanel>
                     </Grid>
 
-                    <lvc:CartesianChart Series="{Binding ChartSeries}"
-                                        XAxes="{Binding ChartXAxes}"
-                                        YAxes="{Binding ChartYAxes}"
-                                        Height="250"
-                                        Background="Transparent"
-                                        TooltipPosition="Hidden"
-                                        LegendPosition="Hidden" />
+                    <charts:InteractivePriceChart Points="{Binding ChartPoints}"
+                                                  Currency="{Binding ChartCurrency}"
+                                                  HoverCommand="{Binding UpdateChartHoverCommand}"
+                                                  ChartHeight="250"
+                                                  ShowHint="False" />
                 </StackPanel>
             </Border>
 
