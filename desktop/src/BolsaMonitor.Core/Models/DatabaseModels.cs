@@ -112,6 +112,13 @@ public sealed class PriceAlertRow : BaseModel
     [Column("is_active")]
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// Trava de cruzamento (migração 0004): `true` após disparar até o preço
+    /// recuar para o lado oposto da marca.
+    /// </summary>
+    [Column("is_triggered")]
+    public bool IsTriggered { get; set; }
+
     [Column("cooldown_minutes")]
     public int CooldownMinutes { get; set; } = 60;
 

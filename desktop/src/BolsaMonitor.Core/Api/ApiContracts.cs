@@ -174,6 +174,7 @@ internal sealed record AlertItemPayload(
     [property: JsonPropertyName("target_price")] decimal? TargetPrice,
     [property: JsonPropertyName("target_currency")] string? TargetCurrency,
     [property: JsonPropertyName("is_active")] bool? IsActive,
+    [property: JsonPropertyName("is_triggered")] bool? IsTriggered,
     [property: JsonPropertyName("cooldown_minutes")] int? CooldownMinutes,
     [property: JsonPropertyName("last_notified_at")] string? LastNotifiedAt,
     [property: JsonPropertyName("last_checked_price")] decimal? LastCheckedPrice,

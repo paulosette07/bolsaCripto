@@ -107,4 +107,54 @@ public sealed class AlertEvaluatorTests
         Assert.Equal("caiu abaixo de", AlertEvaluator.DescribeCondition(AlertEvaluator.Below));
         Assert.Equal("subiu acima de", AlertEvaluator.DescribeCondition(AlertEvaluator.Above));
     }
+
+    [Fact]
+    public void ShouldTrigger_DisparaApenasUmaVezEnquantoAcimaDaMarca()
+    {
+        var now = new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
+
+        // Primeira travessia: armado (isTriggered = false), preço >= 40 → dispara.
+        Assert.True(AlertEvaluator.ShouldTrigger(false, AlertEvaluator.Above, 40m, 41m, null, 60, now));
+
+        // Já disparou nesta travessia (isTriggered = true): mesmo após o cooldown vencer,
+        // não dispara de novo enquanto o preço continuar acima da marca.
+        Assert.False(AlertEvaluator.ShouldTrigger(
+            isTriggered: true,
+            AlertEvaluator.Above,
+            targetPrice: 40m,
+            currentPrice: 42m,
+            lastNotifiedAt: now.AddHours(-5),
+            cooldownMinutes: 60,
+            now));
+
+        // Preço recua abaixo de 40 → deve rearmar.
+        Assert.True(AlertEvaluator.ShouldRearm(true, AlertEvaluator.Above, 40m, 39.50m));
+        Assert.False(AlertEvaluator.ShouldRearm(true, AlertEvaluator.Above, 40m, 40m));
+
+        // Rearmado (isTriggered = false) e cruzou de novo após cooldown → dispara novamente.
+        Assert.True(AlertEvaluator.ShouldTrigger(
+            isTriggered: false,
+            AlertEvaluator.Above,
+            targetPrice: 40m,
+            currentPrice: 40.10m,
+            lastNotifiedAt: now.AddHours(-2),
+            cooldownMinutes: 60,
+            now));
+    }
+
+    [Fact]
+    public void ShouldTrigger_DisparaApenasUmaVezEnquantoAbaixoDaMarcaERearmaAoSubir()
+    {
+        var now = new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
+
+        Assert.True(AlertEvaluator.ShouldTrigger(false, AlertEvaluator.Below, 50m, 49m, null, 15, now));
+        Assert.False(AlertEvaluator.ShouldTrigger(true, AlertEvaluator.Below, 50m, 48m, now.AddHours(-3), 15, now));
+
+        // Subiu acima de 50 → rearma.
+        Assert.True(AlertEvaluator.ShouldRearm(true, AlertEvaluator.Below, 50m, 50.01m));
+        Assert.False(AlertEvaluator.ShouldRearm(true, AlertEvaluator.Below, 50m, 50m));
+
+        // Caiu de novo abaixo de 50 → dispara de novo.
+        Assert.True(AlertEvaluator.ShouldTrigger(false, AlertEvaluator.Below, 50m, 49.50m, now.AddHours(-1), 15, now));
+    }
 }

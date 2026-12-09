@@ -205,7 +205,7 @@
                 <Border Grid.Column="1" Style="{StaticResource Card}" Margin="7,0,0,0" VerticalAlignment="Top">
                     <StackPanel>
                         <TextBlock Text="Novo alerta" Style="{StaticResource SectionTitle}" />
-                        <TextBlock Text="Avisamos uma vez por cooldown enquanto a condição valer."
+                        <TextBlock Text="Avisa 1x ao cruzar o alvo; se o preço recuar e cruzar de novo, envia outro aviso."
                                    Style="{StaticResource Caption}"
                                    TextWrapping="Wrap"
                                    Margin="0,3,0,14" />

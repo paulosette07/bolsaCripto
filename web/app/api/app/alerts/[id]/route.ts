@@ -44,11 +44,31 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   }
 
   try {
-    const rows = await userRest<PriceAlertRow[]>(session.token, 'price_alerts', {
-      method: 'PATCH',
-      query: rowQuery(session.id, alertId),
-      body: { is_active: isActive, updated_at: new Date().toISOString() }
-    });
+    const patchBody = isActive
+      ? { is_active: true, is_triggered: false, updated_at: new Date().toISOString() }
+      : { is_active: false, updated_at: new Date().toISOString() };
+
+    let rows: PriceAlertRow[];
+
+    try {
+      rows = await userRest<PriceAlertRow[]>(session.token, 'price_alerts', {
+        method: 'PATCH',
+        query: rowQuery(session.id, alertId),
+        body: patchBody
+      });
+    } catch (patchError) {
+      const msg = patchError instanceof Error ? patchError.message : '';
+
+      if (!msg.includes('is_triggered')) {
+        throw patchError;
+      }
+
+      rows = await userRest<PriceAlertRow[]>(session.token, 'price_alerts', {
+        method: 'PATCH',
+        query: rowQuery(session.id, alertId),
+        body: { is_active: isActive, updated_at: new Date().toISOString() }
+      });
+    }
 
     if (!rows || rows.length === 0) {
       return NextResponse.json({ error: 'Alerta não encontrado.' }, { status: 404 });

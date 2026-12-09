@@ -18,6 +18,33 @@ public static class AlertEvaluator
             : currentPrice >= targetPrice;
 
     /// <summary>
+    /// Verdadeiro quando o alerta deve disparar agora: condição atingida, ainda
+    /// armado (não disparou nesta travessia) e fora da janela de cooldown.
+    /// </summary>
+    public static bool ShouldTrigger(
+        bool isTriggered,
+        string condition,
+        decimal targetPrice,
+        decimal currentPrice,
+        DateTimeOffset? lastNotifiedAt,
+        int cooldownMinutes,
+        DateTimeOffset now) =>
+        !isTriggered &&
+        IsConditionMet(condition, targetPrice, currentPrice) &&
+        IsCooldownElapsed(lastNotifiedAt, cooldownMinutes, now);
+
+    /// <summary>
+    /// Verdadeiro quando um alerta já disparado deve ser rearmado porque o preço
+    /// recuou para o lado oposto da marca.
+    /// </summary>
+    public static bool ShouldRearm(
+        bool isTriggered,
+        string condition,
+        decimal targetPrice,
+        decimal currentPrice) =>
+        isTriggered && !IsConditionMet(condition, targetPrice, currentPrice);
+
+    /// <summary>
     /// Verdadeiro quando já passou o cooldown desde o último aviso.
     /// Nunca notificado = sempre elegível.
     /// </summary>

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { ArrowDownRight, ArrowUpRight, Bell, BellOff, Clock3, Mail } from 'lucide-react';
 
 import { AlertForm } from '@/components/alerts/alert-form';
@@ -7,6 +8,7 @@ import { deleteAlertAction, toggleAlertAction } from '@/app/actions/alerts';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { isEmailConfigured } from '@/lib/email';
+import { getUserSmtpSettings } from '@/lib/email/user-smtp';
 import { formatDateTime, formatPercent, formatPrice, formatRelativeTime, toNumber } from '@/lib/format';
 import { getQuoteMap } from '@/lib/market';
 import { getUsdBrlRate } from '@/lib/market/fx';
@@ -31,7 +33,7 @@ export default async function AlertsPage() {
     return null;
   }
 
-  const [{ data: alertRows }, { data: eventRows }] = await Promise.all([
+  const [{ data: alertRows }, { data: eventRows }, userSmtp] = await Promise.all([
     supabase
       .from('price_alerts')
       .select('*')
@@ -42,8 +44,11 @@ export default async function AlertsPage() {
       .select('*')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
-      .limit(MAX_EVENTS_SHOWN)
+      .limit(MAX_EVENTS_SHOWN),
+    getUserSmtpSettings(user.id)
   ]);
+
+  const hasEmailDelivery = isEmailConfigured() || (userSmtp.configured && userSmtp.enabled);
 
   const alerts = alertRows ?? [];
   const events = eventRows ?? [];
@@ -96,16 +101,17 @@ export default async function AlertsPage() {
         continua na tela porque o e-mail é o canal que sobrevive com o app
         fechado.
       */}
-      {!isEmailConfigured() ? (
+      {!hasEmailDelivery ? (
         <div className="flex items-start gap-2.5 rounded-[10px] border border-line bg-surface-2 px-4 py-3">
           <Mail className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden="true" />
           <p className="text-xs leading-relaxed text-ink-muted">
-            <span className="font-medium text-ink">E-mail desligado neste servidor.</span>{' '}
-            Os disparos continuam chegando pela notificação do navegador e pelo app para Windows; o
-            e-mail volta a sair quando houver um provedor configurado (
-            <code className="text-ink">RESEND_API_KEY</code> ou o trio{' '}
-            <code className="text-ink">SMTP_HOST</code>/<code className="text-ink">SMTP_USER</code>/
-            <code className="text-ink">SMTP_PASS</code>).
+            <span className="font-medium text-ink">E-mail de alertas ainda não configurado.</span>{' '}
+            Os disparos continuam chegando pela notificação do navegador e pelo app para Windows.
+            Para receber também por e-mail,{' '}
+            <Link href="/configuracoes" className="font-medium text-up underline-offset-2 hover:underline">
+              configure seu SMTP em Configurações
+            </Link>
+            .
           </p>
         </div>
       ) : null}
@@ -234,7 +240,7 @@ export default async function AlertsPage() {
         <Card>
           <CardHeader
             title="Novo alerta"
-            description="Avisamos por e-mail e no navegador quando a condição for atingida"
+            description="Avisa 1x ao cruzar o alvo; só dispara de novo se o preço recuar e cruzar novamente"
           />
           <div className="p-4 sm:p-5">
             <AlertForm cryptoCurrency={preference} />

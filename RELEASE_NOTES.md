@@ -1,3 +1,46 @@
+# Versão 1.10.0 — SMTP por conta (Web + Windows) e alerta único por cruzamento
+
+## Por que esta versão existe
+
+Os alertas só avisavam por notificação local porque o servidor não tinha um provedor de e-mail
+configurado, e um alerta disparado continuava repetindo avisos a cada cooldown enquanto o preço
+permanecesse além da marca. Agora cada conta pode configurar seu próprio servidor SMTP (na Web
+ou no Windows) e cada alerta dispara **uma única vez** ao cruzar o alvo, só voltando a disparar
+se o preço recuar para o lado oposto e cruzar a marca novamente.
+
+## O que muda
+
+### 1. Configuração de SMTP por conta (Web e Windows)
+
+- **Configurações → E-mail de alertas (SMTP):** disponível na Web (`/configuracoes`) e no app
+  Windows com host, porta, SSL/TLS direto (`465`) ou STARTTLS (`587`), usuário, senha / senha de
+  app, remetente opcional, destinatário opcional e botão **Testar envio**.
+- **Sincronizado e cifrado:** a configuração fica salva na conta (`user_smtp_settings`), com a
+  senha cifrada em **AES-256-GCM** no servidor — configurar na Web ou no Windows vale para os
+  dois aplicativos e para as verificações automáticas do servidor.
+- **E-mail + notificação juntos:** quando o SMTP está ativo, todos os alertas disparam tanto a
+  notificação do Windows/navegador quanto o e-mail pelo seu SMTP.
+
+### 2. Disparo único com rearme ao recuar da marca
+
+- **Trava `is_triggered` (`0004_smtp_and_alert_latch.sql`):** ao cruzar o preço-alvo, o alerta
+  dispara uma vez e fica travado enquanto o preço permanecer além da marca.
+- **Rearme automático:** assim que o preço recuar para o lado oposto (abaixo do alvo em alertas
+  de alta, ou acima do alvo em alertas de baixa), o alerta rearma automaticamente para disparar
+  de novo numa próxima travessia. Reativar um alerta pausado também rearma a trava.
+
+### 3. Pacotes Windows (`1.10.0`)
+
+- Novos `BolsaMonitor-win-x64-1.10.0-setup.exe`, `.msi` e `.zip`.
+
+---
+
+## Verificação
+
+- Web: `tsc --noEmit`, `eslint .` e `next build` verdes (`/api/app/smtp` e `/api/app/smtp/test` no mapa) e deploy publicado na Vercel.
+- Desktop: `dotnet build` (`Release`, 0 erros) e `dotnet test`: **151/151** aprovados.
+- Interface Windows (`--demo`): card SMTP verificado em **Configurações** (salvar → `Ativo`, testar envio, remover → `Não configurado`).
+
 # Versão 1.9.3 — busca de ativos ao digitar em Mercado, Alertas e Carteira
 
 ## Por que esta versão existe

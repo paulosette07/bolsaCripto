@@ -178,11 +178,23 @@ export async function toggleAlertAction(formData: FormData): Promise<void> {
     return;
   }
 
-  await supabase
+  const patch = nextValue
+    ? { is_active: true, is_triggered: false }
+    : { is_active: false };
+
+  let { error } = await supabase
     .from('price_alerts')
-    .update({ is_active: nextValue })
+    .update(patch)
     .eq('id', id)
     .eq('user_id', user.id);
+
+  if (error && error.message.includes('is_triggered')) {
+    ({ error } = await supabase
+      .from('price_alerts')
+      .update({ is_active: nextValue })
+      .eq('id', id)
+      .eq('user_id', user.id));
+  }
 
   revalidateAlerts();
 }

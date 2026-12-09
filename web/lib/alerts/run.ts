@@ -5,7 +5,9 @@ import { getUsdBrlRate } from '@/lib/market/fx';
 import { toMarketErrorMessage } from '@/lib/market/http';
 import type { AssetRef, Currency } from '@/lib/market/types';
 import { convertAmountOrNull } from '@/lib/money';
-import { getEmailSender, isEmailConfigured } from '@/lib/email';
+import { getEmailSender, isEmailConfigured, renderAlertEmail } from '@/lib/email';
+import { sendWithSmtpConfig } from '@/lib/email/smtp';
+import { getActiveUserSmtpMap } from '@/lib/email/user-smtp';
 import type { AlertCondition, AlertSentVia } from '@/lib/types/database';
 import { toNumber } from '@/lib/format';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -68,6 +70,25 @@ export function isConditionMet(
   return condition === 'above' ? currentPrice >= targetPrice : currentPrice <= targetPrice;
 }
 
+/**
+ * Verdadeiro quando o alerta já disparou e o preço ainda não recuou para o lado
+ * oposto da marca. Usa `is_triggered` (migração 0004) e cai em `last_checked_price`
+ * para bancos que ainda não receberam a coluna.
+ */
+function isAlreadyTriggered(alert: AlertRecord, targetPrice: number): boolean {
+  if (typeof alert.is_triggered === 'boolean') {
+    return alert.is_triggered;
+  }
+
+  if (!alert.last_notified_at) {
+    return false;
+  }
+
+  const lastChecked = toNumber(alert.last_checked_price ?? null);
+
+  return lastChecked !== null && isConditionMet(alert.condition, targetPrice, lastChecked);
+}
+
 interface AlertRecord {
   id: string;
   user_id: string;
@@ -83,6 +104,9 @@ interface AlertRecord {
   target_currency: Currency | null;
   cooldown_minutes: number;
   last_notified_at: string | null;
+  last_checked_price?: string | null;
+  /** Trava de cruzamento (migração 0004): `true` após disparar até recuar da marca. */
+  is_triggered?: boolean | null;
 }
 
 interface ProfileRecord {
@@ -196,7 +220,8 @@ export async function runAlertCheck(options: AlertRunOptions = {}): Promise<Aler
   const needsUsd = alertList.some((alert) => (alert.target_currency ?? 'BRL') === 'USD');
   const usdBrl = needsUsd ? (await getUsdBrlRate()).rate : null;
 
-  const sender = isEmailConfigured() ? getEmailSender() : null;
+  const envSender = isEmailConfigured() ? getEmailSender() : null;
+  const userSmtpByUserId = await getActiveUserSmtpMap(userIds);
 
   for (const alert of alertList) {
     const key = `${alert.asset_type}:${alert.ticker.toUpperCase()}`;
@@ -220,10 +245,24 @@ export async function runAlertCheck(options: AlertRunOptions = {}): Promise<Aler
       continue;
     }
 
+    const hasLatchColumn = typeof alert.is_triggered === 'boolean';
     const conditionMet = isConditionMet(alert.condition, targetPrice, currentPrice);
 
-    // Sempre registra o último preço observado (útil na tela de alertas).
+    // Preço do lado oposto da marca: registra a leitura e rearma o alerta
+    // (`is_triggered = false`) para disparar de novo quando cruzar novamente.
     if (!conditionMet) {
+      const resetUpdate = hasLatchColumn
+        ? { last_checked_price: currentPrice, is_triggered: false }
+        : { last_checked_price: currentPrice };
+
+      await supabase.from('price_alerts').update(resetUpdate).eq('id', alert.id);
+
+      continue;
+    }
+
+    // Condição atingida, mas já disparou nesta travessia e o preço ainda não
+    // voltou para o lado oposto: atualiza apenas o último preço observado.
+    if (isAlreadyTriggered(alert, targetPrice)) {
       await supabase
         .from('price_alerts')
         .update({ last_checked_price: currentPrice })
@@ -238,15 +277,30 @@ export async function runAlertCheck(options: AlertRunOptions = {}): Promise<Aler
       Date.now() - alert.cooldown_minutes * 60_000
     ).toISOString();
 
-    // Claim atômico: só a linha que mudou segue para o envio.
-    const { data: claimed, error: claimError } = await supabase
+    // Claim atômico: só a linha que transicionar `is_triggered: false → true`
+    // dentro da janela permitida entrega o aviso.
+    const claimUpdate = hasLatchColumn
+      ? {
+          is_triggered: true,
+          last_notified_at: new Date().toISOString(),
+          last_checked_price: currentPrice
+        }
+      : {
+          last_notified_at: new Date().toISOString(),
+          last_checked_price: currentPrice
+        };
+
+    let claimQuery = supabase
       .from('price_alerts')
-      .update({
-        last_notified_at: new Date().toISOString(),
-        last_checked_price: currentPrice
-      })
+      .update(claimUpdate)
       .eq('id', alert.id)
-      .eq('is_active', true)
+      .eq('is_active', true);
+
+    if (hasLatchColumn) {
+      claimQuery = claimQuery.eq('is_triggered', false);
+    }
+
+    const { data: claimed, error: claimError } = await claimQuery
       .or(`last_notified_at.is.null,last_notified_at.lt.${cutoff}`)
       .select('id');
 
@@ -256,14 +310,14 @@ export async function runAlertCheck(options: AlertRunOptions = {}): Promise<Aler
     }
 
     if (!claimed || claimed.length === 0) {
-      // Outro processo já notificou dentro da janela de silêncio.
+      // Outro processo já notificou (ou o cooldown ainda está ativo).
       continue;
     }
 
     const triggeredAt = new Date();
 
     // Todo disparo entra no resumo: é daqui que o app Windows tira o texto da
-    // notificação do sistema — o cron não teria outro caminho para avisá-lo.
+    // notificação do sistema — mesmo quando o e-mail também sai por SMTP.
     summary.triggered.push({
       ticker: alert.ticker,
       assetType: alert.asset_type,
@@ -275,14 +329,27 @@ export async function runAlertCheck(options: AlertRunOptions = {}): Promise<Aler
       triggeredAt: triggeredAt.toISOString()
     });
 
-    const recipient = emailByUserId.get(alert.user_id);
+    const userSmtp = userSmtpByUserId.get(alert.user_id);
+    const recipient = userSmtp?.recipientEmail || emailByUserId.get(alert.user_id);
+    const sender = userSmtp
+      ? (payload: Parameters<typeof renderAlertEmail>[0] & { to: string }) => {
+          const { subject, html, text } = renderAlertEmail(payload);
+
+          return sendWithSmtpConfig(userSmtp.config, {
+            to: payload.to,
+            subject,
+            html,
+            text
+          });
+        }
+      : envSender;
 
     if (!sender) {
       /**
-       * Servidor sem provedor de e-mail: o disparo **não é falha**. Quem
-       * entrega é o cliente — a notificação do navegador e a do app leem
-       * `alert_events`. O claim fica de pé de propósito: é o cooldown do alerta
-       * que impede um evento novo a cada verificação de 5 minutos.
+       * Sem SMTP do usuário nem provedor do servidor: o disparo **não é falha**.
+       * Quem entrega é o cliente — a notificação do navegador e a do app leem
+       * `alert_events`. A trava `is_triggered` impede novos avisos enquanto o
+       * preço não recuar e cruzar a marca novamente.
        */
       summary.notificationsQueued += 1;
 
@@ -327,12 +394,6 @@ export async function runAlertCheck(options: AlertRunOptions = {}): Promise<Aler
         status: 'failed',
         error_message: reason
       });
-
-      // Devolve a janela: sem e-mail, o alerta não deve ficar "gasto".
-      await supabase
-        .from('price_alerts')
-        .update({ last_notified_at: alert.last_notified_at })
-        .eq('id', alert.id);
 
       continue;
     }
@@ -385,16 +446,10 @@ export async function runAlertCheck(options: AlertRunOptions = {}): Promise<Aler
         target_currency: targetCurrency,
         price_at_trigger: currentPrice,
         sent_via: sentVia,
-        provider: null,
+        provider: userSmtp ? 'smtp' : null,
         status: 'failed',
         error_message: message
       });
-
-      // Rollback do claim: a próxima execução tenta novamente.
-      await supabase
-        .from('price_alerts')
-        .update({ last_notified_at: alert.last_notified_at })
-        .eq('id', alert.id);
     }
   }
 

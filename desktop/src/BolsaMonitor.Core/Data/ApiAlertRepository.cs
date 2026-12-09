@@ -73,6 +73,9 @@ public sealed class ApiAlertRepository : IAlertRepository
         CancellationToken cancellationToken = default) =>
         throw HostedModeOnly();
 
+    public Task ResetTriggeredAsync(Guid alertId, CancellationToken cancellationToken = default) =>
+        throw HostedModeOnly();
+
     public Task InsertEventAsync(AlertEventRow alertEvent, CancellationToken cancellationToken = default) =>
         throw HostedModeOnly();
 

@@ -91,13 +91,18 @@ public sealed class AlertRepository : IAlertRepository
     {
         RequireUserId();
 
-        await _gateway.Client
+        var update = _gateway.Client
             .From<PriceAlertRow>()
             .Where(row => row.Id == id)
             .Set(row => row.IsActive, isActive)
-            .Set(row => row.UpdatedAt, DateTimeOffset.UtcNow)
-            .Update()
-            .ConfigureAwait(false);
+            .Set(row => row.UpdatedAt, DateTimeOffset.UtcNow);
+
+        if (isActive)
+        {
+            update = update.Set(row => row.IsTriggered, false);
+        }
+
+        await update.Update().ConfigureAwait(false);
 
         cancellationToken.ThrowIfCancellationRequested();
     }
@@ -130,7 +135,9 @@ public sealed class AlertRepository : IAlertRepository
         var claimedRecent = await _gateway.Client
             .From<PriceAlertRow>()
             .Where(row => row.Id == alertId)
+            .Where(row => !row.IsTriggered)
             .Filter(LastNotifiedColumn, Constants.Operator.LessThan, cutoffIso)
+            .Set(row => row.IsTriggered, true)
             .Set(row => row.LastNotifiedAt, now)
             .Set(row => row.UpdatedAt, now)
             .Update()
@@ -146,7 +153,9 @@ public sealed class AlertRepository : IAlertRepository
         var claimedFirst = await _gateway.Client
             .From<PriceAlertRow>()
             .Where(row => row.Id == alertId)
+            .Where(row => !row.IsTriggered)
             .Filter(LastNotifiedColumn, Constants.Operator.Is, "null")
+            .Set(row => row.IsTriggered, true)
             .Set(row => row.LastNotifiedAt, now)
             .Set(row => row.UpdatedAt, now)
             .Update()
@@ -176,6 +185,18 @@ public sealed class AlertRepository : IAlertRepository
             .From<PriceAlertRow>()
             .Where(row => row.Id == alertId)
             .Set(row => row.LastCheckedPrice, price)
+            .Update()
+            .ConfigureAwait(false);
+
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    public async Task ResetTriggeredAsync(Guid alertId, CancellationToken cancellationToken = default)
+    {
+        await _gateway.Client
+            .From<PriceAlertRow>()
+            .Where(row => row.Id == alertId)
+            .Set(row => row.IsTriggered, false)
             .Update()
             .ConfigureAwait(false);
 

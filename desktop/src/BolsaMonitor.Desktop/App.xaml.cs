@@ -1,4 +1,4 @@
-﻿using System.Net.Http;
+using System.Net.Http;
 using System.Windows;
 
 using BolsaMonitor.Core.Alerts;
@@ -246,6 +246,7 @@ public partial class App : Application
         services.AddSingleton<IFavoriteRepository, DemoFavoriteRepository>();
         services.AddSingleton<IAlertRepository, DemoAlertRepository>();
         services.AddSingleton<IDividendService, DemoDividendService>();
+        services.AddSingleton<ISmtpSettingsService, DemoSmtpSettingsService>();
 
         // No demo o monitor roda em memória; nada sai por e-mail.
         services.AddSingleton<AlertMonitor>();
@@ -287,6 +288,7 @@ public partial class App : Application
 
         // Proventos também vêm do servidor: o pacote não consulta o Yahoo.
         services.AddSingleton<IDividendService, ApiDividendService>();
+        services.AddSingleton<ISmtpSettingsService, ApiSmtpSettingsService>();
     }
 
     /// <summary>
@@ -323,6 +325,7 @@ public partial class App : Application
         services.AddSingleton<INewsService>(_ => new NewsService(new HttpClient()));
 
         // Modo direto: o monitor cota, avalia e envia o e-mail aqui mesmo.
+        services.AddSingleton<ISmtpSettingsService, DirectSmtpSettingsService>();
         services.AddSingleton<AlertMonitor>();
         services.AddSingleton<IAlertRunner>(provider => provider.GetRequiredService<AlertMonitor>());
     }

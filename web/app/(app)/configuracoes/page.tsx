@@ -2,11 +2,14 @@ import type { Metadata } from 'next';
 import { CircleDollarSign, RefreshCw } from 'lucide-react';
 
 import { CurrencyPreference } from '@/components/settings/currency-preference';
+import { SmtpSettingsCard } from '@/components/settings/smtp-settings-card';
 import { Card, CardHeader } from '@/components/ui/card';
+import { EMPTY_PUBLIC_SMTP, getUserSmtpSettings } from '@/lib/email/user-smtp';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { getUsdBrlRate } from '@/lib/market/fx';
 import { getDisplayCurrency } from '@/lib/preferences/display-currency';
 import { REFRESH_INTERVAL_MINUTES } from '@/lib/market/refresh';
+import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
   title: 'Configurações'
@@ -19,8 +22,18 @@ const FX_SOURCE_LABELS = {
 } as const;
 
 export default async function SettingsPage() {
-  const currency = await getDisplayCurrency();
-  const fx = currency === 'USD' ? await getUsdBrlRate() : null;
+  const supabase = await createClient();
+  const [
+    currency,
+    {
+      data: { user }
+    }
+  ] = await Promise.all([getDisplayCurrency(), supabase.auth.getUser()]);
+
+  const [fx, smtp] = await Promise.all([
+    currency === 'USD' ? getUsdBrlRate() : Promise.resolve(null),
+    user ? getUserSmtpSettings(user.id) : Promise.resolve({ ...EMPTY_PUBLIC_SMTP })
+  ]);
 
   return (
     <div className="space-y-6">
@@ -116,6 +129,17 @@ export default async function SettingsPage() {
           </Card>
         </div>
       </div>
+
+      <Card>
+        <CardHeader
+          title="E-mail de alertas (SMTP)"
+          description="Sincronizado entre a versão web, o app Windows e as verificações automáticas do servidor"
+        />
+
+        <div className="p-4 sm:p-5">
+          <SmtpSettingsCard initial={smtp} accountEmail={user?.email ?? ''} />
+        </div>
+      </Card>
 
       <Card>
         <CardHeader

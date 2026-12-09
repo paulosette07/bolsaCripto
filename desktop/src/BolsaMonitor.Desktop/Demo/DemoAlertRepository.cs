@@ -58,6 +58,10 @@ public sealed class DemoAlertRepository : IAlertRepository
         if (row is not null)
         {
             row.IsActive = isActive;
+            if (isActive)
+            {
+                row.IsTriggered = false;
+            }
             row.UpdatedAt = DateTimeOffset.UtcNow;
         }
 
@@ -75,11 +79,12 @@ public sealed class DemoAlertRepository : IAlertRepository
     {
         var row = _alerts.FirstOrDefault(alert => alert.Id == alertId);
 
-        if (row is null)
+        if (row is null || row.IsTriggered)
         {
             return Task.FromResult(false);
         }
 
+        row.IsTriggered = true;
         row.LastNotifiedAt = DateTimeOffset.UtcNow;
         row.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -105,6 +110,18 @@ public sealed class DemoAlertRepository : IAlertRepository
         if (row is not null)
         {
             row.LastCheckedPrice = price;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task ResetTriggeredAsync(Guid alertId, CancellationToken cancellationToken = default)
+    {
+        var row = _alerts.FirstOrDefault(alert => alert.Id == alertId);
+
+        if (row is not null)
+        {
+            row.IsTriggered = false;
         }
 
         return Task.CompletedTask;

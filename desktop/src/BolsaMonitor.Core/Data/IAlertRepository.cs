@@ -28,6 +28,8 @@ public interface IAlertRepository
 
     Task RecordCheckedPriceAsync(Guid alertId, decimal price, CancellationToken cancellationToken = default);
 
+    Task ResetTriggeredAsync(Guid alertId, CancellationToken cancellationToken = default);
+
     Task InsertEventAsync(AlertEventRow alertEvent, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<AlertEventRow>> ListEventsAsync(int limit, CancellationToken cancellationToken = default);

@@ -222,6 +222,7 @@ public static class RowsJson
             TargetPrice = targetPrice,
             TargetCurrency = NormalizeCurrency(item.TargetCurrency, item.AssetType),
             IsActive = item.IsActive ?? true,
+            IsTriggered = item.IsTriggered ?? false,
             CooldownMinutes = item.CooldownMinutes ?? 60,
             LastNotifiedAt = ParseTimestamp(item.LastNotifiedAt),
             LastCheckedPrice = item.LastCheckedPrice,

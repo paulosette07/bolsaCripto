@@ -62,6 +62,13 @@ public sealed class ApiClient
         CancellationToken cancellationToken = default) =>
         SendAuthorizedAsync(token => CreateRequest(HttpMethod.Patch, path, token, jsonBody), cancellationToken);
 
+    /// <summary>PUT autenticado com corpo JSON.</summary>
+    public Task<string> PutAsync(
+        string path,
+        string jsonBody,
+        CancellationToken cancellationToken = default) =>
+        SendAuthorizedAsync(token => CreateRequest(HttpMethod.Put, path, token, jsonBody), cancellationToken);
+
     /// <summary>DELETE autenticado. O corpo da resposta é ignorado pelo chamador.</summary>
     public Task<string> DeleteAsync(string path, CancellationToken cancellationToken = default) =>
         SendAuthorizedAsync(token => CreateRequest(HttpMethod.Delete, path, token), cancellationToken);

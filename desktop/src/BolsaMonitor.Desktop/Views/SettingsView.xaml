@@ -335,6 +335,154 @@
                 </StackPanel>
             </Grid>
 
+            <!-- E-mail de alertas (SMTP) -->
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel>
+                            <TextBlock Text="E-mail de alertas (SMTP)" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="Quando configurado e ativo, todos os alertas também enviam um e-mail (sincronizado com a versão web e o servidor)."
+                                       Style="{StaticResource Caption}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+
+                        <Border Grid.Column="1"
+                                Background="{StaticResource SurfaceRaisedBrush}"
+                                CornerRadius="10"
+                                Padding="9,2"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="{Binding SmtpStatusLabel}"
+                                       Style="{StaticResource Caption}"
+                                       Foreground="{StaticResource UpBrush}" />
+                        </Border>
+                    </Grid>
+
+                    <Border Background="{StaticResource UpSoftBrush}"
+                            BorderBrush="{StaticResource UpBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10,8"
+                            Margin="0,0,0,12"
+                            Visibility="{Binding HasSmtpSuccessMessage, Converter={StaticResource BoolToVisible}}">
+                        <TextBlock Text="{Binding SmtpMessage}"
+                                   FontSize="12"
+                                   Foreground="{StaticResource InkBrush}"
+                                   TextWrapping="Wrap" />
+                    </Border>
+
+                    <Border Background="{StaticResource DownSoftBrush}"
+                            BorderBrush="#3A2020"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="10,8"
+                            Margin="0,0,0,12"
+                            Visibility="{Binding HasSmtpErrorMessage, Converter={StaticResource BoolToVisible}}">
+                        <TextBlock Text="{Binding SmtpMessage}"
+                                   FontSize="12"
+                                   Foreground="{StaticResource InkBrush}"
+                                   TextWrapping="Wrap" />
+                    </Border>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="120" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Servidor SMTP (host)" Style="{StaticResource Label}" />
+                            <TextBox Style="{StaticResource Field}"
+                                     Text="{Binding SmtpHost, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Porta" Style="{StaticResource Label}" />
+                            <TextBox Style="{StaticResource Field}"
+                                     Text="{Binding SmtpPortText, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Usuário SMTP" Style="{StaticResource Label}" />
+                            <TextBox Style="{StaticResource Field}"
+                                     Text="{Binding SmtpUsername, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Senha / Senha de app" Style="{StaticResource Label}" />
+                            <PasswordBox x:Name="SmtpPasswordInput"
+                                         Style="{StaticResource PasswordField}"
+                                         PasswordChanged="OnSmtpPasswordChanged" />
+                            <TextBlock Text="{Binding SmtpPasswordHint}"
+                                       Style="{StaticResource Caption}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Remetente (opcional)" Style="{StaticResource Label}" />
+                            <TextBox Style="{StaticResource Field}"
+                                     Text="{Binding SmtpFromEmail, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="E-mail de destino (opcional — padrão: e-mail da conta)" Style="{StaticResource Label}" />
+                            <TextBox Style="{StaticResource Field}"
+                                     Text="{Binding SmtpRecipientEmail, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <CheckBox IsChecked="{Binding SmtpSecure}"
+                              Content="Usar SSL/TLS direto (marque para porta 465; desmarque para STARTTLS na 587)"
+                              Foreground="{StaticResource InkMutedBrush}"
+                              FontSize="12"
+                              Margin="0,0,0,6" />
+
+                    <CheckBox IsChecked="{Binding SmtpEnabled}"
+                              Content="Enviar e-mail automaticamente quando um alerta de preço disparar"
+                              Foreground="{StaticResource InkBrush}"
+                              FontSize="12"
+                              Margin="0,0,0,14" />
+
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Salvar SMTP"
+                                Style="{StaticResource PrimaryButton}"
+                                Command="{Binding SaveSmtpCommand}"
+                                IsEnabled="{Binding IsSmtpBusy, Converter={StaticResource InverseBool}}"
+                                Margin="0,0,8,0" />
+                        <Button Content="Testar envio"
+                                Style="{StaticResource SecondaryButton}"
+                                Command="{Binding TestSmtpCommand}"
+                                IsEnabled="{Binding IsSmtpBusy, Converter={StaticResource InverseBool}}"
+                                Margin="0,0,8,0" />
+                        <Button Content="Remover"
+                                Style="{StaticResource DangerButton}"
+                                Command="{Binding DeleteSmtpCommand}"
+                                IsEnabled="{Binding IsSmtpBusy, Converter={StaticResource InverseBool}}"
+                                Visibility="{Binding SmtpConfigured, Converter={StaticResource BoolToVisible}}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <!-- Como as moedas funcionam -->
             <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                 <StackPanel>

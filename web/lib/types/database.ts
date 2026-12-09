@@ -71,9 +71,24 @@ export type PriceAlertRow = {
   /** Moeda em que o alvo foi digitado: `BRL` para B3, preferência para cripto. */
   target_currency: Currency;
   is_active: boolean;
+  is_triggered?: boolean;
   cooldown_minutes: number;
   last_notified_at: string | null;
   last_checked_price: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type UserSmtpSettingsRow = {
+  user_id: string;
+  enabled: boolean;
+  host: string;
+  port: number;
+  secure: boolean;
+  username: string;
+  password_encrypted: string;
+  from_email: string | null;
+  recipient_email: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -183,6 +198,7 @@ export interface Database {
           target_price: number | string;
           target_currency?: Currency;
           is_active?: boolean;
+          is_triggered?: boolean;
           cooldown_minutes?: number;
           last_notified_at?: string | null;
           last_checked_price?: number | string | null;
@@ -197,6 +213,7 @@ export interface Database {
           target_price?: number | string;
           target_currency?: Currency;
           is_active?: boolean;
+          is_triggered?: boolean;
           cooldown_minutes?: number;
           last_notified_at?: string | null;
           last_checked_price?: number | string | null;
@@ -225,6 +242,34 @@ export interface Database {
         Update: {
           status?: AlertStatus;
           error_message?: string | null;
+        };
+        Relationships: [];
+      };
+      user_smtp_settings: {
+        Row: UserSmtpSettingsRow;
+        Insert: {
+          user_id: string;
+          enabled?: boolean;
+          host: string;
+          port?: number;
+          secure?: boolean;
+          username: string;
+          password_encrypted: string;
+          from_email?: string | null;
+          recipient_email?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          enabled?: boolean;
+          host?: string;
+          port?: number;
+          secure?: boolean;
+          username?: string;
+          password_encrypted?: string;
+          from_email?: string | null;
+          recipient_email?: string | null;
+          updated_at?: string;
         };
         Relationships: [];
       };

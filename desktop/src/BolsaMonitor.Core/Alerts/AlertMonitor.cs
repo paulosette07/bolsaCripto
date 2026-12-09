@@ -125,10 +125,22 @@ public sealed class AlertMonitor : IAlertRunner
 
             if (!AlertEvaluator.IsConditionMet(alert.Condition, alert.TargetPrice, currentPrice))
             {
+                if (alert.IsTriggered)
+                {
+                    await _alerts.ResetTriggeredAsync(alert.Id, cancellationToken).ConfigureAwait(false);
+                }
+
                 continue;
             }
 
-            if (!AlertEvaluator.IsCooldownElapsed(alert.LastNotifiedAt, alert.CooldownMinutes, now))
+            if (!AlertEvaluator.ShouldTrigger(
+                    alert.IsTriggered,
+                    alert.Condition,
+                    alert.TargetPrice,
+                    currentPrice,
+                    alert.LastNotifiedAt,
+                    alert.CooldownMinutes,
+                    now))
             {
                 continue;
             }

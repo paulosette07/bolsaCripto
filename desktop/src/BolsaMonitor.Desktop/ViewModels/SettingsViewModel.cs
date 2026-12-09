@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 
+using BolsaMonitor.Core.Email;
 using BolsaMonitor.Core.Formatting;
 using BolsaMonitor.Core.Market;
 using BolsaMonitor.Core.Models;
@@ -58,6 +59,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     private readonly AppOptions _options;
     private readonly IUpdateService _updates;
     private readonly IUpdateInstaller _installer;
+    private readonly ISmtpSettingsService _smtp;
 
     /// <summary>Release encontrada na última consulta; nula antes de consultar.</summary>
     private UpdateRelease? _latest;
@@ -67,13 +69,15 @@ public sealed partial class SettingsViewModel : PageViewModel
         IUsdRateService usdRate,
         AppOptions options,
         IUpdateService updates,
-        IUpdateInstaller installer)
+        IUpdateInstaller installer,
+        ISmtpSettingsService smtp)
     {
         _preference = preference;
         _usdRate = usdRate;
         _options = options;
         _updates = updates;
         _installer = installer;
+        _smtp = smtp;
 
         CurrencyOptions = new ObservableCollection<CurrencyPreferenceOption>
         {
@@ -119,6 +123,77 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty]
     private string? _savedMessage;
 
+    // ---- SMTP por conta (sincronizado com a web e o cron) ----
+
+    /// <summary>Disparado após salvar/remover para limpar o `PasswordBox` na view.</summary>
+    public event EventHandler? SmtpPasswordCleared;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SmtpStatusLabel))]
+    private bool _smtpConfigured;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SmtpStatusLabel))]
+    private bool _smtpEnabled = true;
+
+    [ObservableProperty]
+    private string _smtpHost = string.Empty;
+
+    [ObservableProperty]
+    private string _smtpPortText = "587";
+
+    [ObservableProperty]
+    private bool _smtpSecure;
+
+    [ObservableProperty]
+    private string _smtpUsername = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SmtpPasswordHint))]
+    private bool _smtpHasPassword;
+
+    /// <summary>Preenchido pelo code-behind do `PasswordBox` (nunca carregado do banco).</summary>
+    public string SmtpPassword { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    private string _smtpFromEmail = string.Empty;
+
+    [ObservableProperty]
+    private string _smtpRecipientEmail = string.Empty;
+
+    [ObservableProperty]
+    private bool _isSmtpBusy;
+
+    [ObservableProperty]
+    private string? _smtpMessage;
+
+    [ObservableProperty]
+    private bool _smtpMessageIsError;
+
+    public string SmtpStatusLabel => !SmtpConfigured
+        ? "Não configurado"
+        : SmtpEnabled ? "Ativo" : "Pausado";
+
+    public string SmtpPasswordHint => SmtpHasPassword
+        ? "Senha salva com criptografia. Deixe em branco para manter a atual."
+        : "Para Gmail, use uma Senha de app (Conta Google → Segurança).";
+
+    public bool HasSmtpSuccessMessage => !string.IsNullOrWhiteSpace(SmtpMessage) && !SmtpMessageIsError;
+
+    public bool HasSmtpErrorMessage => !string.IsNullOrWhiteSpace(SmtpMessage) && SmtpMessageIsError;
+
+    partial void OnSmtpMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasSmtpSuccessMessage));
+        OnPropertyChanged(nameof(HasSmtpErrorMessage));
+    }
+
+    partial void OnSmtpMessageIsErrorChanged(bool value)
+    {
+        OnPropertyChanged(nameof(HasSmtpSuccessMessage));
+        OnPropertyChanged(nameof(HasSmtpErrorMessage));
+    }
+
     /// <summary>Versão do executável em execução, do jeito que o release anuncia.</summary>
     public string InstalledVersionText => $"Versão {_updates.InstalledVersion} instalada";
 
@@ -161,6 +236,8 @@ public sealed partial class SettingsViewModel : PageViewModel
         RunGuardedAsync(async () =>
         {
             Select(_preference.Currency);
+
+            await LoadSmtpAsync(cancellationToken).ConfigureAwait(true);
 
             // O câmbio só interessa quando a cripto está em dólar: em reais não
             // há conversão acontecendo em lugar nenhum.
@@ -211,6 +288,142 @@ public sealed partial class SettingsViewModel : PageViewModel
             : "Cripto agora é exibida em reais.";
 
         await LoadAsync().ConfigureAwait(true);
+    }
+
+    private async Task LoadSmtpAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var snapshot = await _smtp.GetAsync(cancellationToken).ConfigureAwait(true);
+            ApplySmtpSnapshot(snapshot);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Não impede a tela de Configurações de abrir se a rota SMTP ainda não responder.
+            SmtpMessageIsError = true;
+            SmtpMessage = $"Não foi possível ler o SMTP: {exception.Message}";
+        }
+    }
+
+    private void ApplySmtpSnapshot(SmtpSettingsSnapshot snapshot)
+    {
+        SmtpConfigured = snapshot.Configured;
+        SmtpEnabled = snapshot.Configured ? snapshot.Enabled : true;
+        SmtpHost = snapshot.Host;
+        SmtpPortText = (snapshot.Port > 0 ? snapshot.Port : 587).ToString();
+        SmtpSecure = snapshot.Secure;
+        SmtpUsername = snapshot.Username;
+        SmtpFromEmail = snapshot.FromEmail;
+        SmtpRecipientEmail = snapshot.RecipientEmail;
+        SmtpHasPassword = snapshot.HasPassword;
+        SmtpPassword = string.Empty;
+        SmtpPasswordCleared?.Invoke(this, EventArgs.Empty);
+    }
+
+    private SmtpSettingsUpdate BuildSmtpUpdate()
+    {
+        var port = int.TryParse(SmtpPortText.Trim(), out var parsed) ? parsed : 0;
+
+        return new SmtpSettingsUpdate(
+            Enabled: SmtpEnabled,
+            Host: SmtpHost,
+            Port: port,
+            Secure: SmtpSecure,
+            Username: SmtpUsername,
+            Password: string.IsNullOrEmpty(SmtpPassword) ? null : SmtpPassword,
+            FromEmail: SmtpFromEmail,
+            RecipientEmail: SmtpRecipientEmail);
+    }
+
+    [RelayCommand]
+    private async Task SaveSmtpAsync()
+    {
+        if (IsSmtpBusy)
+        {
+            return;
+        }
+
+        IsSmtpBusy = true;
+        SmtpMessage = null;
+        SmtpMessageIsError = false;
+
+        try
+        {
+            var saved = await _smtp.SaveAsync(BuildSmtpUpdate()).ConfigureAwait(true);
+            ApplySmtpSnapshot(saved);
+            SmtpMessageIsError = false;
+            SmtpMessage = saved.Enabled
+                ? "Configuração SMTP salva. Os alertas agora também enviam e-mail."
+                : "Configuração SMTP salva (envio pausado).";
+        }
+        catch (Exception exception)
+        {
+            SmtpMessageIsError = true;
+            SmtpMessage = exception.Message;
+        }
+        finally
+        {
+            IsSmtpBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task TestSmtpAsync()
+    {
+        if (IsSmtpBusy)
+        {
+            return;
+        }
+
+        IsSmtpBusy = true;
+        SmtpMessage = null;
+        SmtpMessageIsError = false;
+
+        try
+        {
+            var result = await _smtp.TestAsync(BuildSmtpUpdate()).ConfigureAwait(true);
+            SmtpMessageIsError = !result.Success;
+            SmtpMessage = result.Message;
+        }
+        catch (Exception exception)
+        {
+            SmtpMessageIsError = true;
+            SmtpMessage = exception.Message;
+        }
+        finally
+        {
+            IsSmtpBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteSmtpAsync()
+    {
+        if (IsSmtpBusy)
+        {
+            return;
+        }
+
+        IsSmtpBusy = true;
+        SmtpMessage = null;
+        SmtpMessageIsError = false;
+
+        try
+        {
+            var cleared = await _smtp.DeleteAsync().ConfigureAwait(true);
+            ApplySmtpSnapshot(cleared);
+            SmtpMessageIsError = false;
+            SmtpMessage = "Configuração SMTP removida.";
+        }
+        catch (Exception exception)
+        {
+            SmtpMessageIsError = true;
+            SmtpMessage = exception.Message;
+        }
+        finally
+        {
+            IsSmtpBusy = false;
+        }
     }
 
     [RelayCommand]
