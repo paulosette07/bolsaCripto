@@ -1,0 +1,187 @@
+<UserControl x:Class="BolsaMonitor.Desktop.Views.AssetSearchBox"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:BolsaMonitor.Desktop.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:AssetSearchViewModel}"
+             Background="Transparent">
+
+    <Grid x:Name="InputGrid">
+        <TextBox x:Name="InputBox"
+                 Style="{StaticResource Field}"
+                 Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
+                 CharacterCasing="{Binding InputCasing, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                 Height="40"
+                 Padding="11,9,34,9"
+                 VerticalContentAlignment="Center"
+                 PreviewKeyDown="OnInputPreviewKeyDown"
+                 GotKeyboardFocus="OnInputGotKeyboardFocus" />
+
+        <TextBlock Text="{Binding Placeholder, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                   IsHitTestVisible="False"
+                   Margin="13,0,34,0"
+                   VerticalAlignment="Center"
+                   FontSize="13"
+                   TextTrimming="CharacterEllipsis"
+                   Foreground="{StaticResource InkFaintBrush}"
+                   Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisible}}" />
+
+        <TextBlock Text="…"
+                   IsHitTestVisible="False"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Center"
+                   Margin="0,0,12,0"
+                   FontSize="13"
+                   Foreground="{StaticResource InkFaintBrush}"
+                   Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisible}}" />
+
+        <Button Content="×"
+                Style="{StaticResource GhostButton}"
+                Focusable="False"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Width="26"
+                Height="26"
+                Padding="0"
+                Margin="0,0,6,0"
+                FontSize="14"
+                ToolTip="Limpar"
+                Command="{Binding ClearCommand}"
+                Visibility="{Binding ShowClearButton, Converter={StaticResource BoolToVisible}}" />
+
+        <!--
+            StaysOpen="True" de propósito: com StaysOpen="False" o primeiro clique
+            fora (ex: no botão Buscar) era engolido só para fechar o Popup. O
+            code-behind fecha ao clicar fora, rolar a tela, mover ou desativar a janela.
+        -->
+        <Popup x:Name="ResultsPopup"
+               PlacementTarget="{Binding ElementName=InputGrid}"
+               Placement="Bottom"
+               VerticalOffset="4"
+               StaysOpen="True"
+               AllowsTransparency="True"
+               PopupAnimation="None"
+               IsOpen="{Binding ShowPopup, Mode=OneWay}">
+            <Border x:Name="PopupBorder"
+                    Background="{StaticResource SurfaceRaisedBrush}"
+                    BorderBrush="{StaticResource LineStrongBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="4"
+                    MinWidth="{Binding ActualWidth, ElementName=InputGrid}"
+                    MaxWidth="460"
+                    MaxHeight="280">
+                <Grid>
+                    <TextBlock Text="Buscando ativos…"
+                               Style="{StaticResource Caption}"
+                               Padding="10,9"
+                               Visibility="{Binding ShowSearchingRow, Converter={StaticResource BoolToVisible}}" />
+
+                    <TextBlock Text="Nenhum ativo encontrado. Tente o código exato (ex: PETR4, BTC)."
+                               Style="{StaticResource Caption}"
+                               TextWrapping="Wrap"
+                               Padding="10,9"
+                               Visibility="{Binding ShowEmptyRow, Converter={StaticResource BoolToVisible}}" />
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  Visibility="{Binding HasSuggestions, Converter={StaticResource BoolToVisible}}">
+                        <ItemsControl ItemsSource="{Binding Suggestions}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Command="{Binding DataContext.SelectItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            Focusable="False"
+                                            HorizontalContentAlignment="Stretch"
+                                            PreviewMouseLeftButtonDown="OnSuggestionMouseDown">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Background" Value="Transparent" />
+                                                <Setter Property="BorderThickness" Value="0" />
+                                                <Setter Property="Padding" Value="9,7" />
+                                                <Setter Property="Margin" Value="0,1" />
+                                                <Setter Property="Cursor" Value="Hand" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border x:Name="Root"
+                                                                    Background="{TemplateBinding Background}"
+                                                                    CornerRadius="6"
+                                                                    Padding="{TemplateBinding Padding}">
+                                                                <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="Root" Property="Background" Value="{StaticResource SurfaceAltBrush}" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource SurfaceAltBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <Border Width="28"
+                                                    Height="28"
+                                                    CornerRadius="14"
+                                                    Background="{StaticResource SurfaceBrush}"
+                                                    BorderBrush="{StaticResource LineBrush}"
+                                                    BorderThickness="1"
+                                                    Margin="0,0,10,0"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Monogram}"
+                                                           FontSize="10"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource InkMutedBrush}"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Border>
+
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Ticker}"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource InkBrush}"
+                                                               VerticalAlignment="Center" />
+                                                    <Border Background="{StaticResource SurfaceBrush}"
+                                                            BorderBrush="{StaticResource LineBrush}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="8"
+                                                            Padding="6,0"
+                                                            Margin="6,0,0,0"
+                                                            VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding TypeLabel}"
+                                                                   Style="{StaticResource Caption}"
+                                                                   FontSize="9" />
+                                                    </Border>
+                                                </StackPanel>
+
+                                                <TextBlock Text="{Binding Name}"
+                                                           Style="{StaticResource Caption}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Margin="0,1,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Popup>
+    </Grid>
+</UserControl>

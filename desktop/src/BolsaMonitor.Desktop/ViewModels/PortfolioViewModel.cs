@@ -30,6 +30,7 @@ public sealed partial class PortfolioViewModel : PageViewModel
     private readonly IMarketService _market;
     private readonly IUsdRateService _usdRate;
     private readonly DisplayCurrencyPreference _preference;
+    private string? _selectedCryptoId;
 
     public PortfolioViewModel(
         IPortfolioRepository portfolio,
@@ -42,7 +43,10 @@ public sealed partial class PortfolioViewModel : PageViewModel
         _usdRate = usdRate;
         _preference = preference;
         _selectedAssetType = AssetTypeOptions[0];
+        TickerSearch = new AssetSearchViewModel(_market, OnAssetSuggested, () => _selectedCryptoId = null);
     }
+
+    public AssetSearchViewModel TickerSearch { get; }
 
     public override string Title => "Carteira";
 
@@ -109,9 +113,6 @@ public sealed partial class PortfolioViewModel : PageViewModel
     // ---- formulário de cadastro ----
 
     [ObservableProperty]
-    private string _newTicker = string.Empty;
-
-    [ObservableProperty]
     private AssetTypeOption _selectedAssetType;
 
     [ObservableProperty]
@@ -154,7 +155,27 @@ public sealed partial class PortfolioViewModel : PageViewModel
         ? "Aceita frações: 0,035"
         : "Número de cotas: 100";
 
-    partial void OnSelectedAssetTypeChanged(AssetTypeOption value) => OnPropertyChanged(nameof(QuantityHint));
+    partial void OnSelectedAssetTypeChanged(AssetTypeOption value)
+    {
+        if (value.Type == AssetType.Stock)
+        {
+            _selectedCryptoId = null;
+        }
+
+        OnPropertyChanged(nameof(QuantityHint));
+    }
+
+    private void OnAssetSuggested(AssetSearchResult result)
+    {
+        var option = AssetTypeOptions.FirstOrDefault(item => item.Type == result.AssetType);
+
+        if (option is not null)
+        {
+            SelectedAssetType = option;
+        }
+
+        _selectedCryptoId = result.CryptoId;
+    }
 
     public override Task LoadAsync(CancellationToken cancellationToken = default) =>
         RunGuardedAsync(() => LoadDataAsync(cancellationToken));
@@ -358,7 +379,7 @@ public sealed partial class PortfolioViewModel : PageViewModel
         FormMessage = null;
         FormSucceeded = false;
 
-        var ticker = NewTicker.Trim().ToUpperInvariant();
+        var ticker = TickerSearch.Query.Trim().ToUpperInvariant();
 
         if (ticker.Length == 0)
         {
@@ -392,7 +413,7 @@ public sealed partial class PortfolioViewModel : PageViewModel
         {
             var assetType = SelectedAssetType.Type;
             var asset = await _market
-                .ResolveAssetAsync(new AssetRef(ticker, assetType, null), CancellationToken.None)
+                .ResolveAssetAsync(new AssetRef(ticker, assetType, _selectedCryptoId), CancellationToken.None)
                 .ConfigureAwait(true);
 
             var quote = await _market.GetSingleQuoteAsync(asset, CancellationToken.None).ConfigureAwait(true);
@@ -440,7 +461,8 @@ public sealed partial class PortfolioViewModel : PageViewModel
             }
 
             FormSucceeded = true;
-            NewTicker = string.Empty;
+            TickerSearch.SetQuerySilently(string.Empty);
+            _selectedCryptoId = null;
             NewQuantity = string.Empty;
             NewAvgPrice = string.Empty;
             NewNotes = string.Empty;
@@ -452,7 +474,8 @@ public sealed partial class PortfolioViewModel : PageViewModel
     [RelayCommand]
     private void ClearForm()
     {
-        NewTicker = string.Empty;
+        TickerSearch.SetQuerySilently(string.Empty);
+        _selectedCryptoId = null;
         NewQuantity = string.Empty;
         NewAvgPrice = string.Empty;
         NewNotes = string.Empty;

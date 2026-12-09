@@ -52,6 +52,7 @@ public sealed partial class AlertsViewModel : PageViewModel
     private readonly IAlertRunner _monitor;
     private readonly IUsdRateService _rates;
     private readonly DisplayCurrencyPreference _preference;
+    private string? _selectedCryptoId;
 
     /// <summary>
     /// Recebe <see cref="IAlertRunner"/>, não o <see cref="AlertMonitor"/> concreto:
@@ -75,7 +76,10 @@ public sealed partial class AlertsViewModel : PageViewModel
         _selectedAssetType = AssetTypeOptions[0];
         _selectedCondition = ConditionOptions[0];
         _selectedCooldown = CooldownOptions[1];
+        TickerSearch = new AssetSearchViewModel(_market, OnAssetSuggested, () => _selectedCryptoId = null);
     }
+
+    public AssetSearchViewModel TickerSearch { get; }
 
     public override string Title => "Alertas";
 
@@ -105,9 +109,6 @@ public sealed partial class AlertsViewModel : PageViewModel
         new CooldownOption(240, "4 horas"),
         new CooldownOption(1440, "1 dia")
     };
-
-    [ObservableProperty]
-    private string _newTicker = string.Empty;
 
     [ObservableProperty]
     private AssetTypeOption _selectedAssetType;
@@ -147,8 +148,27 @@ public sealed partial class AlertsViewModel : PageViewModel
     public string TargetPriceLabel =>
         $"Preço-alvo ({_preference.ForAsset(SelectedAssetType.Type).ToSymbol()})";
 
-    partial void OnSelectedAssetTypeChanged(AssetTypeOption value) =>
+    partial void OnSelectedAssetTypeChanged(AssetTypeOption value)
+    {
+        if (value.Type == AssetType.Stock)
+        {
+            _selectedCryptoId = null;
+        }
+
         OnPropertyChanged(nameof(TargetPriceLabel));
+    }
+
+    private void OnAssetSuggested(AssetSearchResult result)
+    {
+        var option = AssetTypeOptions.FirstOrDefault(item => item.Type == result.AssetType);
+
+        if (option is not null)
+        {
+            SelectedAssetType = option;
+        }
+
+        _selectedCryptoId = result.CryptoId;
+    }
 
     public override Task LoadAsync(CancellationToken cancellationToken = default) =>
         RunGuardedAsync(() => LoadDataAsync(cancellationToken));
@@ -248,7 +268,7 @@ public sealed partial class AlertsViewModel : PageViewModel
         FormMessage = null;
         FormSucceeded = false;
 
-        var ticker = NewTicker.Trim().ToUpperInvariant();
+        var ticker = TickerSearch.Query.Trim().ToUpperInvariant();
 
         if (ticker.Length == 0)
         {
@@ -269,7 +289,7 @@ public sealed partial class AlertsViewModel : PageViewModel
         {
             var assetType = SelectedAssetType.Type;
             var asset = await _market
-                .ResolveAssetAsync(new AssetRef(ticker, assetType, null), CancellationToken.None)
+                .ResolveAssetAsync(new AssetRef(ticker, assetType, _selectedCryptoId), CancellationToken.None)
                 .ConfigureAwait(true);
 
             var quote = await _market.GetSingleQuoteAsync(asset, CancellationToken.None).ConfigureAwait(true);
@@ -312,7 +332,8 @@ public sealed partial class AlertsViewModel : PageViewModel
                 $"{AlertEvaluator.DescribeCondition(SelectedCondition.Value)} " +
                 $"{BrlFormat.Price(targetPrice, targetCurrency)}.";
 
-            NewTicker = string.Empty;
+            TickerSearch.SetQuerySilently(string.Empty);
+            _selectedCryptoId = null;
             NewTargetPrice = string.Empty;
 
             await LoadDataAsync(CancellationToken.None).ConfigureAwait(true);

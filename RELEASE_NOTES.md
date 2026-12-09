@@ -1,3 +1,35 @@
+# Versão 1.9.3 — busca de ativos ao digitar em Mercado, Alertas e Carteira
+
+## Por que esta versão existe
+
+No aplicativo Windows, a busca de ativos no **Mercado** abria as sugestões abaixo da faixa de
+Favoritos (fora da área visível quando havia cards salvos) e clicar em **Buscar** ou apertar
+`Enter` não carregava o ativo escolhido. Além disso, os campos **Código do ativo** em
+**Alertas** e **Carteira** não tinham sugestões ao digitar.
+
+## O que muda
+
+- **Autocomplete flutuante reutilizável (`AssetSearchBox`):** ao digitar 2 ou mais caracteres,
+  abre um dropdown escuro logo abaixo do campo com código, selo **B3 / Cripto** e nome, com
+  navegação por teclado (`↑`, `↓`, `Enter`, `Esc`) e botão `×` para limpar.
+- **Mercado:** removido o painel antigo de sugestões abaixo dos favoritos; selecionar um item
+  do dropdown, apertar `Enter` ou clicar em **Buscar** carrega cotação, gráfico e proventos
+  imediatamente (com fallback direto pelo código digitado caso a busca venha vazia).
+- **Alertas e Carteira:** o campo **Código do ativo** passa a sugerir ativos da B3 e criptos
+  enquanto você digita e, ao escolher, preenche automaticamente o código, o **Tipo**
+  (`Bolsa` / `Criptomoeda`) e o identificador da cripto (`cryptoId`).
+- **Pacotes Windows (`1.9.3`):** novos `BolsaMonitor-win-x64-1.9.3-setup.exe`, `.msi` e `.zip`.
+  A web não muda nesta versão.
+
+---
+
+## Verificação
+
+- `dotnet build` (`Release`, 0 erros) e `dotnet test`: 146/146 aprovados.
+- Verificação na interface (`--demo`): dropdown flutuante e seleção conferidos no **Mercado**
+  (`btc` → Bitcoin, `vale` + Buscar → Vale ON), em **Alertas** (`bt` → `BTC`) e na **Carteira**
+  (`eth` → `ETH`, tipo ajustado automaticamente para cripto).
+
 # Versão 1.9.2 — atualização imediata das listas de alertas e carteira
 
 ## Por que esta versão existe

@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
              xmlns:vm="clr-namespace:BolsaMonitor.Desktop.ViewModels"
+             xmlns:views="clr-namespace:BolsaMonitor.Desktop.Views"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:MarketViewModel}"
              Background="Transparent">
@@ -73,21 +74,10 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <Grid>
-                    <TextBox x:Name="SearchBox"
-                             Style="{StaticResource Field}"
-                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             Height="40"
-                             VerticalContentAlignment="Center" />
-
-                    <TextBlock Text="Busque por PETR4, VALE3, HGLG11 ou BTC…"
-                               IsHitTestVisible="False"
-                               Margin="13,0,0,0"
-                               VerticalAlignment="Center"
-                               FontSize="13"
-                               Foreground="{StaticResource InkFaintBrush}"
-                               Visibility="{Binding SearchIsEmpty, Converter={StaticResource BoolToVisible}}" />
-                </Grid>
+                <views:AssetSearchBox x:Name="SearchBox"
+                                      DataContext="{Binding AssetSearch}"
+                                      Placeholder="Busque por PETR4, VALE3, HGLG11 ou BTC…"
+                                      SubmitCommand="{Binding DataContext.SearchCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
 
                 <Button Grid.Column="1"
                         Content="Buscar"
@@ -192,49 +182,6 @@
                            Margin="0,6,0,0"
                            Visibility="{Binding FavoritesMessage, Converter={StaticResource NullToVisible}}" />
             </StackPanel>
-
-            <!-- Sugestões -->
-            <Border Style="{StaticResource CardFlat}"
-                    Margin="0,0,0,16"
-                    Visibility="{Binding HasSuggestions, Converter={StaticResource BoolToVisible}}">
-                <StackPanel>
-                    <TextBlock Text="Sugestões" Style="{StaticResource Caption}" Margin="0,0,0,8" />
-                    <ItemsControl ItemsSource="{Binding Suggestions}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Style="{StaticResource GhostButton}"
-                                        HorizontalContentAlignment="Stretch"
-                                        Command="{Binding DataContext.SelectAssetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                        CommandParameter="{Binding}">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <TextBlock Text="{Binding Ticker}"
-                                                   Width="86"
-                                                   FontSize="12"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{StaticResource InkBrush}" />
-
-                                        <TextBlock Grid.Column="1"
-                                                   Text="{Binding Name}"
-                                                   FontSize="12"
-                                                   Foreground="{StaticResource InkMutedBrush}"
-                                                   TextTrimming="CharacterEllipsis" />
-
-                                        <TextBlock Grid.Column="2"
-                                                   Text="{Binding CryptoId}"
-                                                   Style="{StaticResource Caption}" />
-                                    </Grid>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
 
             <Border Background="{StaticResource DownSoftBrush}"
                     BorderBrush="#3A2020"

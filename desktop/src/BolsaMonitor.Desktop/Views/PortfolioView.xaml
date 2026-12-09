@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:BolsaMonitor.Desktop.ViewModels"
+             xmlns:views="clr-namespace:BolsaMonitor.Desktop.Views"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:PortfolioViewModel}"
              Background="Transparent">
@@ -378,11 +379,11 @@
                         </Border>
 
                         <TextBlock Text="Código do ativo" Style="{StaticResource Label}" />
-                        <TextBox x:Name="TickerBox"
-                                 Style="{StaticResource Field}"
-                                 Text="{Binding NewTicker, UpdateSourceTrigger=PropertyChanged}"
-                                 CharacterCasing="Upper"
-                                 Margin="0,0,0,12" />
+                        <views:AssetSearchBox x:Name="TickerBox"
+                                              DataContext="{Binding TickerSearch}"
+                                              InputCasing="Upper"
+                                              Placeholder="PETR4, HGLG11, BTC…"
+                                              Margin="0,0,0,12" />
 
                         <TextBlock Text="Tipo" Style="{StaticResource Label}" />
                         <ComboBox Style="{StaticResource ComboField}"

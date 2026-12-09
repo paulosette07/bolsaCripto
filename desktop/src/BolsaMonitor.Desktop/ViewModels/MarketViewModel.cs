@@ -58,14 +58,11 @@ public sealed partial class CurrencyOption : ObservableObject
 /// </summary>
 public sealed partial class MarketViewModel : PageViewModel
 {
-    private const int DebounceMilliseconds = 320;
-
     private readonly IMarketService _market;
     private readonly IFavoriteRepository _favorites;
     private readonly IDividendService _dividends;
     private readonly IPortfolioRepository _portfolio;
     private readonly DisplayCurrencyPreference _preference;
-    private CancellationTokenSource? _searchCts;
     private IReadOnlyList<FavoriteRow> _favoriteRows = Array.Empty<FavoriteRow>();
 
     /// <summary>
@@ -89,6 +86,8 @@ public sealed partial class MarketViewModel : PageViewModel
         _portfolio = portfolio;
         _preference = preference;
 
+        AssetSearch = new AssetSearchViewModel(_market, OnSuggestionSelected);
+
         Ranges = new ObservableCollection<RangeOption>(
             Enum.GetValues<MarketRange>().Select(range => new RangeOption(range, range.ToLabel())));
 
@@ -104,7 +103,7 @@ public sealed partial class MarketViewModel : PageViewModel
     public override string Subtitle =>
         "Cotações da B3 em reais e criptomoedas em real ou dólar, com histórico interativo.";
 
-    public ObservableCollection<AssetSearchResult> Suggestions { get; } = new();
+    public AssetSearchViewModel AssetSearch { get; }
 
     /// <summary>Cards de favoritos exibidos no topo da área de Mercado.</summary>
     public ObservableCollection<FavoriteCardItem> Favorites { get; } = new();
@@ -112,12 +111,6 @@ public sealed partial class MarketViewModel : PageViewModel
     public ObservableCollection<RangeOption> Ranges { get; }
 
     public ObservableCollection<CurrencyOption> Currencies { get; }
-
-    [ObservableProperty]
-    private string _searchText = string.Empty;
-
-    [ObservableProperty]
-    private bool _isSearching;
 
     [ObservableProperty]
     private AssetSearchResult? _selectedAsset;
@@ -174,8 +167,6 @@ public sealed partial class MarketViewModel : PageViewModel
     [ObservableProperty]
     private string? _favoritesMessage;
 
-    public bool HasSuggestions => Suggestions.Count > 0;
-
     public bool HasFavorites => Favorites.Count > 0;
 
     /// <summary>Favoritado sempre pode sair; entrar depende de haver vaga.</summary>
@@ -186,21 +177,6 @@ public sealed partial class MarketViewModel : PageViewModel
 
     partial void OnCanFavoriteMoreChanged(bool value) =>
         OnPropertyChanged(nameof(CanToggleCurrentFavorite));
-
-    /// <summary>Controla a dica de texto dentro do campo de busca.</summary>
-    public bool SearchIsEmpty => string.IsNullOrWhiteSpace(SearchText);
-
-    /// <summary>Chamado pelo code-behind a cada alteração do campo de busca.</summary>
-    partial void OnSearchTextChanged(string value)
-    {
-        OnPropertyChanged(nameof(SearchIsEmpty));
-
-        _searchCts?.Cancel();
-        _searchCts = new CancellationTokenSource();
-        var token = _searchCts.Token;
-
-        _ = SearchDebouncedAsync(value, token);
-    }
 
     public override Task LoadAsync(CancellationToken cancellationToken = default) =>
         RunGuardedAsync(async () =>
@@ -217,24 +193,42 @@ public sealed partial class MarketViewModel : PageViewModel
     [RelayCommand]
     private async Task SearchAsync()
     {
-        if (SearchText.Trim().Length < 2)
+        var term = AssetSearch.Query.Trim();
+
+        if (term.Length < 2)
         {
             return;
         }
 
         await RunGuardedAsync(async () =>
         {
-            var results = await _market.SearchAsync(SearchText, CancellationToken.None).ConfigureAwait(true);
+            var match = await AssetSearch.ResolveBestMatchAsync(CancellationToken.None).ConfigureAwait(true);
 
-            Suggestions.Clear();
-
-            foreach (var result in results)
+            if (match is not null)
             {
-                Suggestions.Add(result);
+                SelectedAsset = match;
+                await LoadAssetAsync(
+                    new AssetRef(match.Ticker, match.AssetType, match.CryptoId),
+                    SelectedRange,
+                    CancellationToken.None).ConfigureAwait(true);
+
+                return;
             }
 
-            OnPropertyChanged(nameof(HasSuggestions));
-            ErrorMessage = Suggestions.Count == 0 ? "Nenhum ativo encontrado para essa busca." : null;
+            // Busca vazia (ex.: limite temporário do provider): tenta o código digitado direto.
+            var direct = await TryResolveDirectTickerAsync(term, CancellationToken.None).ConfigureAwait(true);
+
+            if (direct is null)
+            {
+                ErrorMessage = $"Não encontramos \"{term.ToUpperInvariant()}\". Confira o código do ativo.";
+
+                return;
+            }
+
+            SelectedAsset = new AssetSearchResult(direct.Ticker, direct.AssetType, direct.CryptoId, direct.Ticker, null);
+            AssetSearch.SetQuerySilently(direct.Ticker);
+
+            await LoadAssetAsync(direct, SelectedRange, CancellationToken.None).ConfigureAwait(true);
         }).ConfigureAwait(true);
     }
 
@@ -247,15 +241,16 @@ public sealed partial class MarketViewModel : PageViewModel
         }
 
         SelectedAsset = result;
-        Suggestions.Clear();
-        OnPropertyChanged(nameof(HasSuggestions));
-        SearchText = $"{result.Ticker} · {result.Name}";
+        AssetSearch.SetQuerySilently(result.Ticker);
 
         await RunGuardedAsync(() => LoadAssetAsync(
             new AssetRef(result.Ticker, result.AssetType, result.CryptoId),
             SelectedRange,
             CancellationToken.None)).ConfigureAwait(true);
     }
+
+    private void OnSuggestionSelected(AssetSearchResult result) =>
+        _ = SelectAssetAsync(result);
 
     [RelayCommand]
     private async Task SelectRangeAsync(RangeOption? option)
@@ -402,43 +397,37 @@ public sealed partial class MarketViewModel : PageViewModel
         IsCurrentFavorite = FavoriteRules.IsFavorited(_favoriteRows, asset);
     }
 
-    private async Task SearchDebouncedAsync(string query, CancellationToken cancellationToken)
+    private async Task<AssetRef?> TryResolveDirectTickerAsync(string term, CancellationToken cancellationToken)
     {
-        if (query.Trim().Length < 2)
+        var ticker = term.Trim().ToUpperInvariant();
+        var looksLikeB3 = ticker.Length >= 5 && char.IsDigit(ticker[^1]);
+        var order = looksLikeB3
+            ? new[] { AssetType.Stock, AssetType.Crypto }
+            : new[] { AssetType.Crypto, AssetType.Stock };
+
+        foreach (var type in order)
         {
-            return;
-        }
+            var candidate = await _market
+                .ResolveAssetAsync(new AssetRef(ticker, type, null), cancellationToken)
+                .ConfigureAwait(true);
 
-        try
-        {
-            await Task.Delay(DebounceMilliseconds, cancellationToken).ConfigureAwait(true);
-            IsSearching = true;
-
-            var results = await _market.SearchAsync(query, cancellationToken).ConfigureAwait(true);
-
-            cancellationToken.ThrowIfCancellationRequested();
-
-            Suggestions.Clear();
-
-            foreach (var result in results)
+            if (type == AssetType.Crypto && string.IsNullOrWhiteSpace(candidate.CryptoId))
             {
-                Suggestions.Add(result);
+                continue;
             }
 
-            OnPropertyChanged(nameof(HasSuggestions));
+            var currency = DisplayCurrencyExtensions.ForAsset(type, PreferredCurrency);
+            var quote = await _market
+                .GetSingleQuoteAsync(candidate, currency, cancellationToken)
+                .ConfigureAwait(true);
+
+            if (quote is not null)
+            {
+                return candidate;
+            }
         }
-        catch (OperationCanceledException)
-        {
-            // Usuário continuou digitando: a próxima consulta substitui esta.
-        }
-        catch (Exception exception)
-        {
-            ErrorMessage = exception.Message;
-        }
-        finally
-        {
-            IsSearching = false;
-        }
+
+        return null;
     }
 
     private async Task LoadAssetAsync(AssetRef asset, MarketRange range, CancellationToken cancellationToken)
