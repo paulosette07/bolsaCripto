@@ -1,3 +1,36 @@
+# Versão 1.9.1 — correção na abertura da tela de login no Windows
+
+## Por que esta versão existe
+
+Ao instalar o Bolsa Monitor no Windows pela primeira vez (ou sem sessão salva), o aplicativo
+falhava ao abrir com o erro:
+
+> *O valor fornecido em 'System.Windows.Baml2006.TypeConverterMarkupExtension' iniciou uma exceção.*
+
+O defeito entrou na 1.8.2 quando o ícone da janela foi adicionado a `Views/LoginWindow.xaml`
+usando caminho relativo (`Icon="Assets/app.ico"`). Como a tela de login fica dentro da pasta
+`Views/`, o WPF procurava o recurso em `views/assets/app.ico` em vez da raiz `assets/app.ico`.
+Quem já tinha sessão salva (ou rodava em `--demo`) abria direto a janela principal na raiz e
+não encontrava o erro.
+
+## O que muda
+
+- **Tela de login e janela principal (`Views/LoginWindow.xaml`, `MainWindow.xaml`):** o ícone
+  agora usa o URI pack absoluto `pack://application:,,,/Assets/app.ico`, garantindo o
+  carregamento correto independente da pasta do XAML.
+- **Pacotes Windows (`1.9.1`):** novos `BolsaMonitor-win-x64-1.9.1-setup.exe`, `.msi` e `.zip`
+  publicados com a correção. A web não muda nesta versão.
+
+---
+
+## Verificação
+
+- Reprodução na 1.9.0 instalada: abrir sem sessão exibia a caixa de erro `#32770`; `--demo`
+  abria a janela principal.
+- `dotnet test`: 146/146 aprovados.
+- Executável publicado e instalado (`1.9.1.0`): abertura normal sem sessão abre a janela
+  **Bolsa Monitor — Entrar** sem erro; `--demo` abre **Bolsa Monitor** normalmente.
+
 # Versão 1.9.0 — cadastro direto, sem esperar e-mail de confirmação
 
 ## Por que esta versão existe
