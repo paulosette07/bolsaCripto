@@ -157,74 +157,76 @@ public sealed partial class PortfolioViewModel : PageViewModel
     partial void OnSelectedAssetTypeChanged(AssetTypeOption value) => OnPropertyChanged(nameof(QuantityHint));
 
     public override Task LoadAsync(CancellationToken cancellationToken = default) =>
-        RunGuardedAsync(async () =>
+        RunGuardedAsync(() => LoadDataAsync(cancellationToken));
+
+    private async Task LoadDataAsync(CancellationToken cancellationToken)
+    {
+        var rows = await _portfolio.ListAsync(cancellationToken).ConfigureAwait(true);
+
+        // A cripto segue a moeda de Configurações; ações e FIIs ficam em reais.
+        var currency = _preference.Currency;
+
+        var quotes = rows.Count > 0
+            ? await _market.GetQuoteMapAsync(
+                    rows.Select(row => new AssetRef(row.Ticker, AssetTypeExtensions.FromDbValue(row.AssetType), row.CryptoId)),
+                    currency,
+                    cancellationToken)
+                .ConfigureAwait(true)
+            : new Dictionary<string, Quote>();
+
+        var positions = PortfolioCalculator.Build(rows, quotes, currency);
+
+        // A barra de alocação compara grupos de moedas diferentes, então
+        // precisa do câmbio. Sem taxa, a cripto entra pelo valor original.
+        decimal? usdBrl = null;
+
+        if (currency == DisplayCurrency.Usd && positions.Any(position => position.AssetType == AssetType.Crypto))
         {
-            var rows = await _portfolio.ListAsync(cancellationToken).ConfigureAwait(true);
-
-            // A cripto segue a moeda de Configurações; ações e FIIs ficam em reais.
-            var currency = _preference.Currency;
-
-            var quotes = rows.Count > 0
-                ? await _market.GetQuoteMapAsync(
-                        rows.Select(row => new AssetRef(row.Ticker, AssetTypeExtensions.FromDbValue(row.AssetType), row.CryptoId)),
-                        currency,
-                        cancellationToken)
-                    .ConfigureAwait(true)
-                : new Dictionary<string, Quote>();
-
-            var positions = PortfolioCalculator.Build(rows, quotes, currency);
-
-            // A barra de alocação compara grupos de moedas diferentes, então
-            // precisa do câmbio. Sem taxa, a cripto entra pelo valor original.
-            decimal? usdBrl = null;
-
-            if (currency == DisplayCurrency.Usd && positions.Any(position => position.AssetType == AssetType.Crypto))
+            try
             {
-                try
-                {
-                    usdBrl = (await _usdRate.GetAsync(cancellationToken).ConfigureAwait(true))?.Rate;
-                }
-                catch (Exception exception) when (exception is not OperationCanceledException)
-                {
-                    usdBrl = null;
-                }
+                usdBrl = (await _usdRate.GetAsync(cancellationToken).ConfigureAwait(true))?.Rate;
             }
-
-            var summary = PortfolioCalculator.Summarize(positions, usdBrl);
-
-            Positions.Clear();
-
-            foreach (var position in positions)
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                Positions.Add(position);
+                usdBrl = null;
             }
+        }
 
-            OnPropertyChanged(nameof(HasPositions));
+        var summary = PortfolioCalculator.Summarize(positions, usdBrl);
 
-            // A recarga automática troca a lista inteira de objetos. Se o painel
-            // de edição estava aberto, ele apontaria para um item que não está
-            // mais na coleção: reancoramos pelo id, sem tocar no que o usuário
-            // já digitou — os campos são propriedades próprias, não do item.
-            if (EditingPosition is { } editing &&
-                Positions.FirstOrDefault(position => position.Id == editing.Id) is { } refreshed)
-            {
-                EditingPosition = refreshed;
-            }
+        Positions.Clear();
 
-            MissingQuotesCount = summary.MissingQuotesCount;
+        foreach (var position in positions)
+        {
+            Positions.Add(position);
+        }
 
-            ApplyGroups(summary);
+        OnPropertyChanged(nameof(HasPositions));
 
-            var totalBrl = summary.TotalValueBrl;
-            StockShare = totalBrl > 0m ? (double)(summary.StockValueBrl / totalBrl) * 100d : 0d;
-            CryptoShare = totalBrl > 0m ? (double)(summary.CryptoValueBrl / totalBrl) * 100d : 0d;
+        // A recarga automática troca a lista inteira de objetos. Se o painel
+        // de edição estava aberto, ele apontaria para um item que não está
+        // mais na coleção: reancoramos pelo id, sem tocar no que o usuário
+        // já digitou — os campos são propriedades próprias, não do item.
+        if (EditingPosition is { } editing &&
+            Positions.FirstOrDefault(position => position.Id == editing.Id) is { } refreshed)
+        {
+            EditingPosition = refreshed;
+        }
 
-            // A barra usa colunas em estrela: proporção exata, inclusive com 0%.
-            StockBarWidth = new GridLength(Math.Max(StockShare, 0d), GridUnitType.Star);
-            CryptoBarWidth = new GridLength(Math.Max(CryptoShare, 0d), GridUnitType.Star);
+        MissingQuotesCount = summary.MissingQuotesCount;
 
-            AllocationText = $"{BrlFormat.PercentPlain((decimal)StockShare)} / {BrlFormat.PercentPlain((decimal)CryptoShare)}";
-        });
+        ApplyGroups(summary);
+
+        var totalBrl = summary.TotalValueBrl;
+        StockShare = totalBrl > 0m ? (double)(summary.StockValueBrl / totalBrl) * 100d : 0d;
+        CryptoShare = totalBrl > 0m ? (double)(summary.CryptoValueBrl / totalBrl) * 100d : 0d;
+
+        // A barra usa colunas em estrela: proporção exata, inclusive com 0%.
+        StockBarWidth = new GridLength(Math.Max(StockShare, 0d), GridUnitType.Star);
+        CryptoBarWidth = new GridLength(Math.Max(CryptoShare, 0d), GridUnitType.Star);
+
+        AllocationText = $"{BrlFormat.PercentPlain((decimal)StockShare)} / {BrlFormat.PercentPlain((decimal)CryptoShare)}";
+    }
 
     /// <summary>Quatro cartões: patrimônio e resultado de cada grupo, na moeda do grupo.</summary>
     private void ApplyGroups(PortfolioSummary summary)
@@ -325,7 +327,7 @@ public sealed partial class PortfolioViewModel : PageViewModel
             await _portfolio.UpdateAsync(position.Id, quantity, avgPrice, CancellationToken.None).ConfigureAwait(true);
 
             EditingPosition = null;
-            await LoadAsync().ConfigureAwait(true);
+            await LoadDataAsync(CancellationToken.None).ConfigureAwait(true);
         }).ConfigureAwait(true);
     }
 
@@ -346,7 +348,7 @@ public sealed partial class PortfolioViewModel : PageViewModel
                 CancelEdit();
             }
 
-            await LoadAsync().ConfigureAwait(true);
+            await LoadDataAsync(CancellationToken.None).ConfigureAwait(true);
         }).ConfigureAwait(true);
     }
 
@@ -443,7 +445,7 @@ public sealed partial class PortfolioViewModel : PageViewModel
             NewAvgPrice = string.Empty;
             NewNotes = string.Empty;
 
-            await LoadAsync().ConfigureAwait(true);
+            await LoadDataAsync(CancellationToken.None).ConfigureAwait(true);
         }).ConfigureAwait(true);
     }
 

@@ -151,91 +151,93 @@ public sealed partial class AlertsViewModel : PageViewModel
         OnPropertyChanged(nameof(TargetPriceLabel));
 
     public override Task LoadAsync(CancellationToken cancellationToken = default) =>
-        RunGuardedAsync(async () =>
+        RunGuardedAsync(() => LoadDataAsync(cancellationToken));
+
+    private async Task LoadDataAsync(CancellationToken cancellationToken)
+    {
+        var rows = await _alerts.ListAsync(cancellationToken).ConfigureAwait(true);
+
+        var assets = rows
+            .Select(row => new AssetRef(row.Ticker, AssetTypeExtensions.FromDbValue(row.AssetType), row.CryptoId))
+            .ToList();
+
+        var quotes = assets.Count > 0
+            ? await _market.GetQuoteMapAsync(assets, cancellationToken).ConfigureAwait(true)
+            : new Dictionary<string, Quote>();
+
+        // Câmbio só é buscado quando algum alerta está em dólar.
+        var needsUsd = rows.Any(row => row.TargetDisplayCurrency == DisplayCurrency.Usd);
+        var usdBrl = needsUsd
+            ? (await _rates.GetAsync(cancellationToken).ConfigureAwait(true))?.Rate
+            : null;
+
+        Alerts.Clear();
+
+        foreach (var row in rows)
         {
-            var rows = await _alerts.ListAsync(cancellationToken).ConfigureAwait(true);
+            var assetType = AssetTypeExtensions.FromDbValue(row.AssetType);
+            var key = $"{assetType}:{row.Ticker.ToUpperInvariant()}";
+            quotes.TryGetValue(key, out var quote);
 
-            var assets = rows
-                .Select(row => new AssetRef(row.Ticker, AssetTypeExtensions.FromDbValue(row.AssetType), row.CryptoId))
-                .ToList();
+            var currency = row.TargetDisplayCurrency;
 
-            var quotes = assets.Count > 0
-                ? await _market.GetQuoteMapAsync(assets, cancellationToken).ConfigureAwait(true)
-                : new Dictionary<string, Quote>();
+            // Preço atual na moeda do alvo — comparar real com dólar daria
+            // uma distância que não existe.
+            decimal? currentPrice = quote is null
+                ? null
+                : MoneyConverter.ConvertFromCode(quote.Price, quote.Currency, currency, usdBrl);
 
-            // Câmbio só é buscado quando algum alerta está em dólar.
-            var needsUsd = rows.Any(row => row.TargetDisplayCurrency == DisplayCurrency.Usd);
-            var usdBrl = needsUsd
-                ? (await _rates.GetAsync(cancellationToken).ConfigureAwait(true))?.Rate
+            decimal? distance = currentPrice is { } price && row.TargetPrice > 0m
+                ? ((price - row.TargetPrice) / row.TargetPrice) * 100m
                 : null;
 
-            Alerts.Clear();
+            Alerts.Add(new AlertItem(
+                row.Id,
+                row.Ticker.ToUpperInvariant(),
+                assetType,
+                string.Equals(row.Condition, AlertEvaluator.Below, StringComparison.OrdinalIgnoreCase)
+                    ? "Abaixo de"
+                    : "Acima de",
+                row.TargetPrice,
+                row.IsActive,
+                row.CooldownMinutes,
+                row.LastNotifiedAt,
+                currentPrice,
+                distance,
+                BrlFormat.Price(row.TargetPrice, currency),
+                currentPrice is { } current ? BrlFormat.Price(current, currency) : "sem cotação",
+                row.LastNotifiedAt is null
+                    ? "nunca avisado"
+                    : $"último aviso {BrlFormat.RelativeTime(row.LastNotifiedAt.Value)}"));
+        }
 
-            foreach (var row in rows)
-            {
-                var assetType = AssetTypeExtensions.FromDbValue(row.AssetType);
-                var key = $"{assetType}:{row.Ticker.ToUpperInvariant()}";
-                quotes.TryGetValue(key, out var quote);
+        ActiveCount = rows.Count(row => row.IsActive);
+        OnPropertyChanged(nameof(HasAlerts));
 
-                var currency = row.TargetDisplayCurrency;
+        var events = await _alerts.ListEventsAsync(MaxEvents, cancellationToken).ConfigureAwait(true);
 
-                // Preço atual na moeda do alvo — comparar real com dólar daria
-                // uma distância que não existe.
-                decimal? currentPrice = quote is null
-                    ? null
-                    : MoneyConverter.ConvertFromCode(quote.Price, quote.Currency, currency, usdBrl);
+        Events.Clear();
 
-                decimal? distance = currentPrice is { } price && row.TargetPrice > 0m
-                    ? ((price - row.TargetPrice) / row.TargetPrice) * 100m
-                    : null;
+        foreach (var alertEvent in events)
+        {
+            var conditionLabel = string.Equals(alertEvent.Condition, AlertEvaluator.Below, StringComparison.OrdinalIgnoreCase)
+                ? "abaixo de"
+                : "acima de";
 
-                Alerts.Add(new AlertItem(
-                    row.Id,
-                    row.Ticker.ToUpperInvariant(),
-                    assetType,
-                    string.Equals(row.Condition, AlertEvaluator.Below, StringComparison.OrdinalIgnoreCase)
-                        ? "Abaixo de"
-                        : "Acima de",
-                    row.TargetPrice,
-                    row.IsActive,
-                    row.CooldownMinutes,
-                    row.LastNotifiedAt,
-                    currentPrice,
-                    distance,
-                    BrlFormat.Price(row.TargetPrice, currency),
-                    currentPrice is { } current ? BrlFormat.Price(current, currency) : "sem cotação",
-                    row.LastNotifiedAt is null
-                        ? "nunca avisado"
-                        : $"último aviso {BrlFormat.RelativeTime(row.LastNotifiedAt.Value)}"));
-            }
+            var eventCurrency = alertEvent.TargetDisplayCurrency;
 
-            ActiveCount = rows.Count(row => row.IsActive);
-            OnPropertyChanged(nameof(HasAlerts));
+            Events.Add(new AlertEventItem(
+                alertEvent.Ticker.ToUpperInvariant(),
+                $"{conditionLabel} {BrlFormat.Price(alertEvent.TargetPrice, eventCurrency)} · " +
+                $"atingiu {BrlFormat.Price(alertEvent.PriceAtTrigger, eventCurrency)}",
+                alertEvent.Status,
+                string.Equals(alertEvent.Status, "sent", StringComparison.OrdinalIgnoreCase) ? "enviado" : "falhou",
+                BrlFormat.DateTime(alertEvent.CreatedAt),
+                alertEvent.Provider));
+        }
 
-            var events = await _alerts.ListEventsAsync(MaxEvents, cancellationToken).ConfigureAwait(true);
-
-            Events.Clear();
-
-            foreach (var alertEvent in events)
-            {
-                var conditionLabel = string.Equals(alertEvent.Condition, AlertEvaluator.Below, StringComparison.OrdinalIgnoreCase)
-                    ? "abaixo de"
-                    : "acima de";
-
-                var eventCurrency = alertEvent.TargetDisplayCurrency;
-
-                Events.Add(new AlertEventItem(
-                    alertEvent.Ticker.ToUpperInvariant(),
-                    $"{conditionLabel} {BrlFormat.Price(alertEvent.TargetPrice, eventCurrency)} · " +
-                    $"atingiu {BrlFormat.Price(alertEvent.PriceAtTrigger, eventCurrency)}",
-                    alertEvent.Status,
-                    string.Equals(alertEvent.Status, "sent", StringComparison.OrdinalIgnoreCase) ? "enviado" : "falhou",
-                    BrlFormat.DateTime(alertEvent.CreatedAt),
-                    alertEvent.Provider));
-            }
-
-            OnPropertyChanged(nameof(HasEvents));
-        });
+        OnPropertyChanged(nameof(HasEvents));
+    }
 
     [RelayCommand]
     private Task RefreshAsync() => LoadAsync();
@@ -313,7 +315,7 @@ public sealed partial class AlertsViewModel : PageViewModel
             NewTicker = string.Empty;
             NewTargetPrice = string.Empty;
 
-            await LoadAsync().ConfigureAwait(true);
+            await LoadDataAsync(CancellationToken.None).ConfigureAwait(true);
         }).ConfigureAwait(true);
     }
 
@@ -328,7 +330,7 @@ public sealed partial class AlertsViewModel : PageViewModel
         await RunGuardedAsync(async () =>
         {
             await _alerts.SetActiveAsync(item.Id, !item.IsActive, CancellationToken.None).ConfigureAwait(true);
-            await LoadAsync().ConfigureAwait(true);
+            await LoadDataAsync(CancellationToken.None).ConfigureAwait(true);
         }).ConfigureAwait(true);
     }
 
@@ -343,7 +345,7 @@ public sealed partial class AlertsViewModel : PageViewModel
         await RunGuardedAsync(async () =>
         {
             await _alerts.DeleteAsync(item.Id, CancellationToken.None).ConfigureAwait(true);
-            await LoadAsync().ConfigureAwait(true);
+            await LoadDataAsync(CancellationToken.None).ConfigureAwait(true);
         }).ConfigureAwait(true);
     }
 
@@ -371,7 +373,7 @@ public sealed partial class AlertsViewModel : PageViewModel
                 _ => $"{summary.Checked} alerta(s) verificado(s), nenhum atingiu o alvo."
             };
 
-            await LoadAsync().ConfigureAwait(true);
+            await LoadDataAsync(CancellationToken.None).ConfigureAwait(true);
         }).ConfigureAwait(true);
     }
 

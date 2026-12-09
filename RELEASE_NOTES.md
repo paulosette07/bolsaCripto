@@ -1,3 +1,34 @@
+# Versão 1.9.2 — atualização imediata das listas de alertas e carteira
+
+## Por que esta versão existe
+
+Ao criar, pausar, ativar ou excluir um alerta no aplicativo Windows, a operação era salva no
+servidor e a mensagem de confirmação aparecia, mas a lista na tela não era atualizada até o
+usuário clicar manualmente em **Atualizar**. O mesmo acontecia ao adicionar, editar ou remover
+posições na **Carteira**.
+
+A causa estava em `PageViewModel.RunGuardedAsync`, que ignora chamadas reentrantes enquanto
+`IsBusy` está ativo: as ações chamavam `LoadAsync()` (que também usa `RunGuardedAsync`) de
+dentro do próprio `RunGuardedAsync`, fazendo a recarga retornar sem executar.
+
+## O que muda
+
+- **Alertas (`AlertsViewModel`):** criar, pausar/ativar, excluir e *Verificar agora* agora
+  chamam `LoadDataAsync` diretamente dentro da mesma guarda, atualizando lista, contador de
+  ativos e histórico imediatamente.
+- **Carteira (`PortfolioViewModel`):** adicionar, editar e excluir posições seguem o mesmo
+  padrão e atualizam tabela e totais na hora.
+- **Pacotes Windows (`1.9.2`):** novos `BolsaMonitor-win-x64-1.9.2-setup.exe`, `.msi` e `.zip`.
+  A web não muda nesta versão.
+
+---
+
+## Verificação
+
+- `dotnet build` (`Release`, 0 erros) e `dotnet test`: 146/146 aprovados.
+- Teste na interface (`--demo`): criar alerta (`ITUB4`, 3 → 4 itens), pausar (`PAUSADO`) e
+  excluir (4 → 3 itens) atualizaram a lista imediatamente sem clicar em *Atualizar*.
+
 # Versão 1.9.1 — correção na abertura da tela de login no Windows
 
 ## Por que esta versão existe
