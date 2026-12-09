@@ -88,8 +88,8 @@
     <Company>Bolsa Monitor</Company>
     <Description>Monitor de cotações da B3 e criptomoedas, com carteira e alertas.</Description>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.11.0</Version>
-    <FileVersion>1.11.0.0</FileVersion>
+    <Version>1.12.0</Version>
+    <FileVersion>1.12.0.0</FileVersion>
     <!-- O `+hash` do git no InformationalVersion é aceito pelo AppVersion, mas
          atrapalha quem lê a versão na tela ou no MSI. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

@@ -246,6 +246,7 @@ public partial class App : Application
         services.AddSingleton<IFavoriteRepository, DemoFavoriteRepository>();
         services.AddSingleton<IAlertRepository, DemoAlertRepository>();
         services.AddSingleton<IDividendService, DemoDividendService>();
+        services.AddSingleton<IAssetInsightsService, DemoAssetInsightsService>();
         services.AddSingleton<ISmtpSettingsService, DemoSmtpSettingsService>();
 
         // No demo o monitor roda em memória; nada sai por e-mail.
@@ -286,8 +287,9 @@ public partial class App : Application
         services.AddSingleton<IFavoriteRepository, ApiFavoriteRepository>();
         services.AddSingleton<IAlertRepository, ApiAlertRepository>();
 
-        // Proventos também vêm do servidor: o pacote não consulta o Yahoo.
+        // Proventos e ficha de inteligência vêm do servidor: o pacote não consulta provedores externos.
         services.AddSingleton<IDividendService, ApiDividendService>();
+        services.AddSingleton<IAssetInsightsService, ApiAssetInsightsService>();
         services.AddSingleton<ISmtpSettingsService, ApiSmtpSettingsService>();
     }
 
@@ -323,6 +325,7 @@ public partial class App : Application
             new HttpClient(),
             provider.GetRequiredService<YahooClient>()));
         services.AddSingleton<INewsService>(_ => new NewsService(new HttpClient()));
+        services.AddSingleton<IAssetInsightsService>(_ => new DirectAssetInsightsService(new HttpClient()));
 
         // Modo direto: o monitor cota, avalia e envia o e-mail aqui mesmo.
         services.AddSingleton<ISmtpSettingsService, DirectSmtpSettingsService>();

@@ -1,3 +1,38 @@
+# Versão 1.12.0 — ficha completa de ativos: indicadores, especialistas, sentimento e notícias (Web + Windows)
+
+## Por que esta versão existe
+
+Ao abrir uma ação, FII ou criptomoeda no **Mercado**, antes apareciam apenas o preço, o gráfico e (na B3) os proventos. Agora cada ativo traz uma ficha completa de análise — no estilo das grandes plataformas — com múltiplos fundamentalistas, consenso de especialistas com preço-alvo, tokenomics e sentimento de mercado para criptos, perfil do ativo e notícias filtradas especificamente para aquela empresa ou moeda.
+
+## O que muda
+
+### 1. Ações e FIIs (B3)
+
+- **Indicadores fundamentalistas e Yield:** Dividend Yield, Valor de mercado, P/L, P/VP, ROE, Margem líquida, Payout, EV/EBITDA, LPA, Crescimento de receita, Beta, Volume do dia e barra visual da **Faixa de 52 semanas**.
+- **Consenso de especialistas:** recomendação consolidada (*Compra forte*, *Compra*, *Manter*, *Venda*), nota média (`1–5`), **Preço-alvo mínimo / médio / máximo** com potencial de alta/queda (%) sobre o preço atual e barra empilhada com a **distribuição de votos** dos analistas.
+- **Sobre a empresa:** setor, indústria, colaboradores, site oficial e resumo corporativo.
+
+### 2. Criptomoedas
+
+- **Indicadores de mercado e tokenomics:** selo de **Rank**, Market Cap, Volume 24h (e relação Vol/MCap), FDV, **Máxima Histórica (ATH)** com distância percentual, **Mínima Histórica (ATL)**, variações de **7D / 30D / 1A** e barra de **Oferta em circulação vs. Oferta máxima**.
+- **Sentimento e visão de mercado:** barra de **Sentimento da comunidade** (`% otimista` vs. `% pessimista`) e o **Índice Medo e Ganância Cripto (0–100)** em português.
+- **Sobre o projeto:** categorias, data de gênese, site oficial e resumo.
+
+### 3. Notícias específicas do ativo e nova rota `/api/app/asset-insights`
+
+- **Notícias sobre o ativo:** até 6 manchetes recentes em português filtradas especificamente para a empresa ou criptomoeda aberta, clicáveis para abrir no navegador.
+- **Arquitetura hospedada preservada:** o app Windows consulta `GET /api/app/asset-insights` no servidor do Bolsa Monitor com o token do usuário, sem chaves no pacote e sem derrubar a cotação caso alguma fonte secundária oscile.
+- **Pacotes Windows (`1.12.0`):** novos `BolsaMonitor-win-x64-1.12.0-setup.exe`, `.msi` e `.zip`.
+- **Banco de dados:** nenhuma migração nesta versão.
+
+---
+
+## Verificação
+
+- Web: `tsc --noEmit`, `eslint .` e `next build` verdes, deploy publicado na Vercel e `GET /api/app/asset-insights` verificado em produção (`401` sem token).
+- Desktop: `dotnet build` (`Release`, 0 avisos, 0 erros) e `dotnet test`: **163/163** aprovados (3 novos testes de contrato em `AssetInsightsJsonTests`).
+- Interface Windows (`--demo`): ficha completa validada em **PETR4** (indicadores, yield, consenso de especialistas, preço-alvo, perfil e notícias) e em **BTC** (tokenomics, rank `#1`, oferta, sentimento, Medo e Ganância, sobre e notícias).
+
 # Versão 1.11.0 — gráfico interativo profissional (Web + Windows)
 
 ## Por que esta versão existe

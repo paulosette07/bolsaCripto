@@ -35,6 +35,26 @@ public static class BrlFormat
     public static string Currency(decimal value, DisplayCurrency currency = DisplayCurrency.Brl) =>
         value.ToString("C2", MoneyFormat(currency));
 
+    /// <summary>Valor monetário compacto em pt-BR (ex.: "R$ 554,6 bi", "US$ 34,2 bi").</summary>
+    public static string CompactCurrency(decimal value, DisplayCurrency currency = DisplayCurrency.Brl) =>
+        $"{currency.ToSymbol()} {CompactNumber(value)}";
+
+    /// <summary>Número compacto em pt-BR (tri, bi, mi, mil).</summary>
+    public static string CompactNumber(decimal value)
+    {
+        var abs = Math.Abs(value);
+        var sign = value < 0m ? "-" : string.Empty;
+
+        return abs switch
+        {
+            >= 1_000_000_000_000m => $"{sign}{(abs / 1_000_000_000_000m).ToString("0.##", Culture)} tri",
+            >= 1_000_000_000m => $"{sign}{(abs / 1_000_000_000m).ToString("0.##", Culture)} bi",
+            >= 1_000_000m => $"{sign}{(abs / 1_000_000m).ToString("0.##", Culture)} mi",
+            >= 1_000m => $"{sign}{(abs / 1_000m).ToString("0.#", Culture)} mil",
+            _ => value.ToString("N0", Culture)
+        };
+    }
+
     /// <summary>Valor com sinal explícito, para variações e resultados.</summary>
     public static string SignedCurrency(decimal value, DisplayCurrency currency = DisplayCurrency.Brl) =>
         (value >= 0m ? "+" : "-") + Math.Abs(value).ToString("C2", MoneyFormat(currency));

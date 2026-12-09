@@ -78,6 +78,22 @@ public sealed class ProfitBrushConverter : OneWayConverter
     }
 }
 
+/// <summary>Tom de métrica: &gt;0 verde, &lt;0 vermelho, 0 texto principal.</summary>
+public sealed class MetricToneBrushConverter : OneWayConverter
+{
+    public override object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        var brushKey = value switch
+        {
+            decimal tone when tone > 0m => "UpBrush",
+            decimal tone when tone < 0m => "DownBrush",
+            _ => "InkBrush"
+        };
+
+        return Application.Current.TryFindResource(brushKey) as Brush ?? Brushes.White;
+    }
+}
+
 /// <summary>
 /// string em sintaxe de `Path.Data` -> geometria.
 ///

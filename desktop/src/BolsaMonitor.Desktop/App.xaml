@@ -1,4 +1,4 @@
-﻿<!--
+<!--
     `OnExplicitShutdown` é obrigatório aqui: o app troca de janela em vez de
     abrir uma shell em cima da outra. Fechar o login para abrir a shell (ou a
     shell para voltar ao login) zeraria a coleção de janelas e o padrão
@@ -24,6 +24,7 @@
             <conv:NullablePercentConverter x:Key="NullablePercent" />
             <conv:ChangeBrushConverter x:Key="ChangeBrush" />
             <conv:ProfitBrushConverter x:Key="ProfitBrush" />
+            <conv:MetricToneBrushConverter x:Key="MetricToneBrush" />
             <conv:BoolToVisibilityConverter x:Key="BoolToVisible" />
             <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisible" />
             <conv:NullToVisibilityConverter x:Key="NullToVisible" />

@@ -4,6 +4,7 @@ import { Bitcoin, Building2, Clock3 } from 'lucide-react';
 
 import { PriceChart } from '@/components/charts/price-chart';
 import { AutoRefresh } from '@/components/layout/auto-refresh';
+import { AssetInsightsSection } from '@/components/market/asset-insights-section';
 import { CurrencyToggle } from '@/components/market/currency-toggle';
 import { DividendCard } from '@/components/market/dividend-card';
 import { FavoriteToggle } from '@/components/market/favorite-toggle';
@@ -16,6 +17,8 @@ import { ChangePill } from '@/components/ui/delta';
 import { isFavorited, MAX_FAVORITES, toAssetRef } from '@/lib/favorites';
 import { formatCurrency, formatDateTime, formatPrice, formatRelativeTime, toNumber } from '@/lib/format';
 import { getDividendMetrics } from '@/lib/market/fundamentals';
+import { getAssetInsights } from '@/lib/market/insights';
+import type { AssetInsights } from '@/lib/market/insights-types';
 import { toMarketErrorMessage } from '@/lib/market/http';
 import { getHistory, getQuoteMapPartial, getSingleQuote } from '@/lib/market';
 import { assetHref, currencyForAsset, isAssetType, parseCurrency } from '@/lib/market/types';
@@ -132,6 +135,7 @@ export default async function MarketPage({ searchParams }: MarketPageProps) {
   let points: Awaited<ReturnType<typeof getHistory>>['points'] = [];
   let errorMessage: string | null = null;
   let dividends: DividendMetrics | null = null;
+  let insights: AssetInsights | null = null;
   let positionQuantity: number | null = null;
 
   if (asset) {
@@ -152,17 +156,28 @@ export default async function MarketPage({ searchParams }: MarketPageProps) {
       errorMessage = toMarketErrorMessage(error);
     }
 
-    // Proventos só existem para bolsa/FII; e a projeção de renda precisa da
-    // quantidade que o usuário já tem na carteira.
-    if (asset.assetType === 'stock' && !errorMessage) {
-      // Provento é pago em reais: o yield usa o preço em BRL mesmo em modo dólar.
-      const priceInBrl = quote
-        ? convertAmount(quote.price, quote.currency, 'BRL', money.usdBrl)
-        : null;
+    // Fundamentos/tokenomics, consenso de especialistas, notícias e proventos
+    // rodam em paralelo e falham isoladamente sem derrubar a cotação.
+    if (quote && !errorMessage) {
+      const priceInBrl = convertAmount(quote.price, quote.currency, 'BRL', money.usdBrl);
 
-      const [metricsResult, positionResult] = await Promise.all([
-        getDividendMetrics(asset.ticker, priceInBrl),
-        user
+      const [insightsResult, metricsResult, positionResult] = await Promise.all([
+        getAssetInsights(
+          {
+            ticker: quote.ticker,
+            assetType: quote.assetType,
+            cryptoId: quote.cryptoId
+          },
+          {
+            currency: quote.currency,
+            currentPrice: quote.price,
+            assetName: quote.name
+          }
+        ).catch(() => null),
+        asset.assetType === 'stock'
+          ? getDividendMetrics(asset.ticker, priceInBrl)
+          : Promise.resolve(null),
+        asset.assetType === 'stock' && user
           ? supabase
               .from('portfolio')
               .select('quantity')
@@ -172,6 +187,7 @@ export default async function MarketPage({ searchParams }: MarketPageProps) {
           : Promise.resolve({ data: null, error: null })
       ]);
 
+      insights = insightsResult;
       dividends = metricsResult;
       positionQuantity = toNumber(positionResult.data?.quantity ?? null);
     }
@@ -326,6 +342,14 @@ export default async function MarketPage({ searchParams }: MarketPageProps) {
 
           {asset.assetType === 'stock' ? (
             <DividendCard metrics={dividends} quantity={positionQuantity} />
+          ) : null}
+
+          {insights ? (
+            <AssetInsightsSection
+              insights={insights}
+              currentPrice={quote.price}
+              fallbackDividendYield={dividends?.dividendYield}
+            />
           ) : null}
 
           <Card>

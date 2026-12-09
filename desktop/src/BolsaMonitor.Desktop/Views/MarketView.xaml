@@ -497,6 +497,480 @@
                 </StackPanel>
             </Border>
 
+            <!-- Indicadores fundamentalistas (B3) ou Mercado e Tokenomics (Cripto) -->
+            <Border Style="{StaticResource Card}"
+                    Margin="0,0,0,14"
+                    Visibility="{Binding HasInsightMetrics, Converter={StaticResource BoolToVisible}}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel>
+                            <TextBlock Text="{Binding InsightsTitle}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{Binding InsightsSubtitle}"
+                                       Style="{StaticResource Caption}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+
+                        <Border Grid.Column="1"
+                                Background="{StaticResource SurfaceRaisedBrush}"
+                                BorderBrush="{StaticResource LineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="10,3"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding InsightsBadgeText, Converter={StaticResource NullToVisible}}">
+                            <TextBlock Text="{Binding InsightsBadgeText}"
+                                       FontFamily="{StaticResource NumericFont}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource UpBrush}" />
+                        </Border>
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding InsightMetrics}" Margin="0,0,-8,-8">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource CanvasBrush}"
+                                        BorderBrush="{StaticResource LineBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="12,10"
+                                        Margin="0,0,8,8">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" FontSize="9" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding ValueText}"
+                                                   FontFamily="{StaticResource NumericFont}"
+                                                   FontSize="15"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{Binding Tone, Converter={StaticResource MetricToneBrush}}"
+                                                   Margin="0,4,0,0"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding HintText}"
+                                                   Style="{StaticResource Caption}"
+                                                   FontSize="10"
+                                                   Margin="0,2,0,0"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Faixa de 52 semanas (ações/FIIs) -->
+                    <Border Background="{StaticResource CanvasBrush}"
+                            BorderBrush="{StaticResource LineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            Margin="0,12,0,0"
+                            Visibility="{Binding HasFiftyTwoWeekRange, Converter={StaticResource BoolToVisible}}">
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="FAIXA DE 52 SEMANAS" Style="{StaticResource Caption}" FontSize="9" />
+                                <TextBlock Text="{Binding PriceText, StringFormat=Atual: {0}}"
+                                           Style="{StaticResource NumericSmall}"
+                                           Foreground="{StaticResource InkBrush}"
+                                           HorizontalAlignment="Right" />
+                            </Grid>
+
+                            <ProgressBar Minimum="0"
+                                         Maximum="100"
+                                         Value="{Binding FiftyTwoWeekPercent, Mode=OneWay}"
+                                         Height="6"
+                                         Margin="0,8,0,6"
+                                         Background="{StaticResource SurfaceRaisedBrush}"
+                                         Foreground="{StaticResource UpBrush}"
+                                         BorderThickness="0" />
+
+                            <Grid>
+                                <TextBlock Text="{Binding FiftyTwoWeekLowText}"
+                                           FontFamily="{StaticResource NumericFont}"
+                                           FontSize="11"
+                                           Foreground="{StaticResource DownBrush}" />
+                                <TextBlock Text="{Binding FiftyTwoWeekHighText}"
+                                           FontFamily="{StaticResource NumericFont}"
+                                           FontSize="11"
+                                           Foreground="{StaticResource UpBrush}"
+                                           HorizontalAlignment="Right" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Oferta em circulação vs oferta máxima (cripto) -->
+                    <Border Background="{StaticResource CanvasBrush}"
+                            BorderBrush="{StaticResource LineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            Margin="0,12,0,0"
+                            Visibility="{Binding HasCryptoSupply, Converter={StaticResource BoolToVisible}}">
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="OFERTA EM CIRCULAÇÃO" Style="{StaticResource Caption}" FontSize="9" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding CryptoSupplyText}"
+                                           Style="{StaticResource NumericSmall}"
+                                           Foreground="{StaticResource InkBrush}"
+                                           HorizontalAlignment="Right" />
+                            </Grid>
+
+                            <StackPanel Visibility="{Binding HasCryptoSupplyPercent, Converter={StaticResource BoolToVisible}}">
+                                <ProgressBar Minimum="0"
+                                             Maximum="100"
+                                             Value="{Binding CryptoSupplyPercent, Mode=OneWay}"
+                                             Height="6"
+                                             Margin="0,8,0,6"
+                                             Background="{StaticResource SurfaceRaisedBrush}"
+                                             Foreground="{StaticResource UpBrush}"
+                                             BorderThickness="0" />
+                                <TextBlock Text="{Binding CryptoSupplyIssuedText}" Style="{StaticResource Caption}" FontSize="10" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Consenso de especialistas (ações) -->
+            <Border Style="{StaticResource Card}"
+                    Margin="0,0,0,14"
+                    Visibility="{Binding HasAnalystConsensus, Converter={StaticResource BoolToVisible}}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel>
+                            <TextBlock Text="Consenso de especialistas" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{Binding AnalystSubtitleText}"
+                                       Style="{StaticResource Caption}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
+
+                        <Border Grid.Column="1"
+                                Background="{StaticResource SurfaceRaisedBrush}"
+                                BorderBrush="{StaticResource LineStrongBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="10,3"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="{Binding AnalystRecommendationText}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Foreground="{Binding AnalystRecommendationTone, Converter={StaticResource MetricToneBrush}}" />
+                        </Border>
+                    </Grid>
+
+                    <!-- Preço-alvo mínimo / médio / máximo -->
+                    <UniformGrid Columns="3"
+                                 Margin="0,0,0,12"
+                                 Visibility="{Binding HasAnalystTargets, Converter={StaticResource BoolToVisible}}">
+                        <Border Background="{StaticResource CanvasBrush}"
+                                BorderBrush="{StaticResource LineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,10"
+                                Margin="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="ALVO MÍNIMO" Style="{StaticResource Caption}" FontSize="9" />
+                                <TextBlock Text="{Binding AnalystTargetLowText}"
+                                           Style="{StaticResource Numeric}"
+                                           FontSize="15"
+                                           FontWeight="SemiBold"
+                                           Margin="0,4,0,0" />
+                                <TextBlock Text="cenário conservador" Style="{StaticResource Caption}" FontSize="10" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{StaticResource CanvasBrush}"
+                                BorderBrush="{StaticResource LineStrongBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,10"
+                                Margin="3,0,3,0">
+                            <StackPanel>
+                                <TextBlock Text="PREÇO-ALVO MÉDIO" Style="{StaticResource Caption}" FontSize="9" />
+                                <TextBlock Text="{Binding AnalystTargetMeanText}"
+                                           FontFamily="{StaticResource NumericFont}"
+                                           FontSize="15"
+                                           FontWeight="SemiBold"
+                                           Foreground="{Binding AnalystUpsideValue, Converter={StaticResource MetricToneBrush}}"
+                                           Margin="0,4,0,0" />
+                                <TextBlock Text="{Binding AnalystUpsideText}"
+                                           FontFamily="{StaticResource NumericFont}"
+                                           FontSize="10"
+                                           Foreground="{Binding AnalystUpsideValue, Converter={StaticResource MetricToneBrush}}"
+                                           Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{StaticResource CanvasBrush}"
+                                BorderBrush="{StaticResource LineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,10"
+                                Margin="6,0,0,0">
+                            <StackPanel>
+                                <TextBlock Text="ALVO MÁXIMO" Style="{StaticResource Caption}" FontSize="9" />
+                                <TextBlock Text="{Binding AnalystTargetHighText}"
+                                           Style="{StaticResource Numeric}"
+                                           FontSize="15"
+                                           FontWeight="SemiBold"
+                                           Margin="0,4,0,0" />
+                                <TextBlock Text="cenário otimista" Style="{StaticResource Caption}" FontSize="10" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <!-- Distribuição dos votos -->
+                    <Border Background="{StaticResource CanvasBrush}"
+                            BorderBrush="{StaticResource LineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            Visibility="{Binding HasAnalystVotes, Converter={StaticResource BoolToVisible}}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="DISTRIBUIÇÃO DAS RECOMENDAÇÕES" Style="{StaticResource Caption}" FontSize="9" />
+                                <TextBlock Text="{Binding AnalystVotesTotalText}" Style="{StaticResource NumericSmall}" HorizontalAlignment="Right" />
+                            </Grid>
+
+                            <Border CornerRadius="4" ClipToBounds="True" Height="8" Background="{StaticResource SurfaceRaisedBrush}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="{Binding StrongBuyStar}" />
+                                        <ColumnDefinition Width="{Binding BuyStar}" />
+                                        <ColumnDefinition Width="{Binding HoldStar}" />
+                                        <ColumnDefinition Width="{Binding SellStar}" />
+                                        <ColumnDefinition Width="{Binding StrongSellStar}" />
+                                    </Grid.ColumnDefinitions>
+                                    <Rectangle Grid.Column="0" Fill="#10B981" />
+                                    <Rectangle Grid.Column="1" Fill="#34D399" />
+                                    <Rectangle Grid.Column="2" Fill="#F59E0B" />
+                                    <Rectangle Grid.Column="3" Fill="#FB7185" />
+                                    <Rectangle Grid.Column="4" Fill="#EF4444" />
+                                </Grid>
+                            </Border>
+
+                            <WrapPanel Margin="0,8,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,14,2">
+                                    <Ellipse Width="7" Height="7" Fill="#10B981" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                    <TextBlock Text="{Binding StrongBuyVotes, StringFormat=Compra forte: {0}}" Style="{StaticResource Caption}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,14,2">
+                                    <Ellipse Width="7" Height="7" Fill="#34D399" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                    <TextBlock Text="{Binding BuyVotes, StringFormat=Compra: {0}}" Style="{StaticResource Caption}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,14,2">
+                                    <Ellipse Width="7" Height="7" Fill="#F59E0B" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                    <TextBlock Text="{Binding HoldVotes, StringFormat=Manter: {0}}" Style="{StaticResource Caption}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,14,2">
+                                    <Ellipse Width="7" Height="7" Fill="#FB7185" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                    <TextBlock Text="{Binding SellVotes, StringFormat=Venda: {0}}" Style="{StaticResource Caption}" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                    <Ellipse Width="7" Height="7" Fill="#EF4444" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                    <TextBlock Text="{Binding StrongSellVotes, StringFormat=Venda forte: {0}}" Style="{StaticResource Caption}" />
+                                </StackPanel>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Sentimento e visão de mercado (cripto) -->
+            <Border Style="{StaticResource Card}"
+                    Margin="0,0,0,14"
+                    Visibility="{Binding HasCryptoSentiment, Converter={StaticResource BoolToVisible}}">
+                <StackPanel>
+                    <TextBlock Text="Sentimento e visão de mercado" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="Termômetro da comunidade cripto e Índice Medo &amp; Ganância"
+                               Style="{StaticResource Caption}"
+                               Margin="0,3,0,12" />
+
+                    <UniformGrid Columns="2">
+                        <Border Background="{StaticResource CanvasBrush}"
+                                BorderBrush="{StaticResource LineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,10"
+                                Margin="0,0,6,0"
+                                Visibility="{Binding HasCommunitySentiment, Converter={StaticResource BoolToVisible}}">
+                            <StackPanel>
+                                <Grid>
+                                    <TextBlock Text="COMUNIDADE (COINGECKO)" Style="{StaticResource Caption}" FontSize="9" />
+                                </Grid>
+
+                                <Grid Margin="0,8,0,6">
+                                    <TextBlock Text="{Binding CommunityUpText}"
+                                               FontFamily="{StaticResource NumericFont}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource UpBrush}" />
+                                    <TextBlock Text="{Binding CommunityDownText}"
+                                               FontFamily="{StaticResource NumericFont}"
+                                               FontSize="11"
+                                               Foreground="{StaticResource DownBrush}"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Bottom" />
+                                </Grid>
+
+                                <Border CornerRadius="4" ClipToBounds="True" Height="8" Background="{StaticResource SurfaceRaisedBrush}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="{Binding CommunityUpStar}" />
+                                            <ColumnDefinition Width="{Binding CommunityDownStar}" />
+                                        </Grid.ColumnDefinitions>
+                                        <Rectangle Grid.Column="0" Fill="{StaticResource UpBrush}" />
+                                        <Rectangle Grid.Column="1" Fill="{StaticResource DownBrush}" />
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{StaticResource CanvasBrush}"
+                                BorderBrush="{StaticResource LineBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12,10"
+                                Margin="6,0,0,0"
+                                Visibility="{Binding HasFearGreed, Converter={StaticResource BoolToVisible}}">
+                            <StackPanel>
+                                <Grid>
+                                    <TextBlock Text="MEDO E GANÂNCIA (MERCADO CRIPTO)" Style="{StaticResource Caption}" FontSize="9" />
+                                    <TextBlock Text="0 – 100" Style="{StaticResource Caption}" FontSize="9" HorizontalAlignment="Right" />
+                                </Grid>
+
+                                <Grid Margin="0,6,0,6">
+                                    <TextBlock Text="{Binding FearGreedScoreText}"
+                                               FontFamily="{StaticResource NumericFont}"
+                                               FontSize="18"
+                                               FontWeight="SemiBold"
+                                               Foreground="{Binding FearGreedTone, Converter={StaticResource MetricToneBrush}}" />
+                                    <TextBlock Text="{Binding FearGreedLabelText}"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource InkBrush}"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+
+                                <ProgressBar Minimum="0"
+                                             Maximum="100"
+                                             Value="{Binding FearGreedPercent, Mode=OneWay}"
+                                             Height="8"
+                                             Background="{StaticResource SurfaceRaisedBrush}"
+                                             Foreground="{Binding FearGreedTone, Converter={StaticResource MetricToneBrush}}"
+                                             BorderThickness="0" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- Sobre a empresa / projeto -->
+            <Border Style="{StaticResource Card}"
+                    Margin="0,0,0,14"
+                    Visibility="{Binding HasAboutAsset, Converter={StaticResource BoolToVisible}}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel>
+                            <TextBlock Text="{Binding Ticker, StringFormat=Sobre {0}}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{Binding AboutSubtitle}" Style="{StaticResource Caption}" Margin="0,3,0,0" />
+                        </StackPanel>
+
+                        <Button Grid.Column="1"
+                                Content="Site oficial ↗"
+                                Style="{StaticResource SecondaryButton}"
+                                Padding="10,5"
+                                FontSize="11"
+                                VerticalAlignment="Center"
+                                Command="{Binding OpenExternalUrlCommand}"
+                                CommandParameter="{Binding AboutWebsiteUrl}"
+                                Visibility="{Binding HasAboutWebsite, Converter={StaticResource BoolToVisible}}" />
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding AboutBadges}" Margin="0,0,0,8">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource CanvasBrush}"
+                                        BorderBrush="{StaticResource LineBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="10"
+                                        Padding="9,3"
+                                        Margin="0,0,6,6">
+                                    <TextBlock Text="{Binding}" Style="{StaticResource Caption}" Foreground="{StaticResource InkMutedBrush}" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="{Binding AboutSummaryText}"
+                               Style="{StaticResource PageSubtitle}"
+                               FontSize="12"
+                               LineHeight="19"
+                               Visibility="{Binding AboutSummaryText, Converter={StaticResource NullToVisible}}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Notícias específicas da empresa / criptomoeda -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="{Binding Ticker, StringFormat=Notícias sobre {0}}" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="Manchetes recentes filtradas para este ativo — clique para abrir no navegador"
+                               Style="{StaticResource Caption}"
+                               Margin="0,3,0,10" />
+
+                    <TextBlock Text="Nenhuma notícia recente encontrada para este ativo agora."
+                               Style="{StaticResource Caption}"
+                               Visibility="{Binding HasAssetNews, Converter={StaticResource InverseBoolToVisible}}" />
+
+                    <ItemsControl ItemsSource="{Binding AssetNews}"
+                                  Visibility="{Binding HasAssetNews, Converter={StaticResource BoolToVisible}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource NewsRowButton}"
+                                        Command="{Binding DataContext.OpenExternalUrlCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding Url}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}"
+                                                   FontSize="12.5"
+                                                   FontWeight="Medium"
+                                                   Foreground="{StaticResource InkBrush}"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding MetaText}"
+                                                   Style="{StaticResource Caption}"
+                                                   Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
         </StackPanel>
     </ScrollViewer>
 </UserControl>

@@ -261,3 +261,15 @@ over price, projection, empty history). **115 tests in total.**
 `web/lib/market/fundamentals.ts` or in `web/lib/market/fx-snapshot.ts` must be
 mirrored here**, or the published desktop breaks in production with a green
 build.
+
+
+### `GET /api/app/asset-insights` (added in 1.12.0)
+
+Authenticated (`Authorization: Bearer <token>`, `401` without a valid token).
+Query: `ticker` (required), `type` (`stock` | `crypto`), optional `cryptoId`, `name`, `price`, `currency` (`BRL` | `USD`, ignored for `stock` which stays `BRL`).
+
+Response `200`: `AssetInsights` (`web/lib/market/insights-types.ts`, parsed by `AssetInsightsJson` and covered by `AssetInsightsJsonTests`):
+- `stock`: fundamentals (`marketCap`, `dividendYield`, `payoutRatio`, `peRatio`, `priceToBook`, `evToEbitda`, `roe`, `profitMargin`, `revenueGrowth`, `debtToEquity`, `eps`, `beta`, `fiftyTwoWeekLow`, `fiftyTwoWeekHigh`, `dayLow`, `dayHigh`, `volume`, `sector`, `industry`, `employees`, `website`, `summary`) + `analysts` (`recommendationKey`, `recommendationMean`, `analystCount`, `targetLow`, `targetMean`, `targetHigh`, `upsidePercent`, `strongBuy`, `buy`, `hold`, `sell`, `strongSell`).
+- `crypto`: tokenomics & sentiment (`marketCapRank`, `marketCap`, `fullyDilutedValuation`, `volume24h`, `volumeToMarketCap`, `circulatingSupply`, `totalSupply`, `maxSupply`, `supplyIssuedPercent`, `ath`, `athChangePercent`, `athDate`, `atl`, `atlChangePercent`, `atlDate`, `change7d`, `change30d`, `change1y`, `sentimentUpPercent`, `sentimentDownPercent`, `fearGreedValue`, `fearGreedLabel`, `categories`, `genesisDate`, `website`, `summary`).
+- `news`: array of `{ id, title, url, source, publishedAt }` (up to 6 pt-BR Google News RSS items filtered for the asset).
+- Fault-tolerant: each upstream source fails independently without taking down the response or the quote.
